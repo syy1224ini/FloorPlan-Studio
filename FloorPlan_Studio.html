@@ -3162,30 +3162,37 @@
        * @param {{x: number, y: number, width: number, height: number}|null} a4 - 連接後的 A4 邊界
        */
       function drawCanvasGrid(ctx, cssW, cssH, a4) {
-        const topLeft = screenToWorld(0, 0);
-        const botRight = screenToWorld(cssW, cssH);
+        // 以畫布本地像素範圍 (0,0)~(cssW,cssH) 直接反推可見世界座標，避免誤用 client 座標扣除左側欄寬度導致右側網格消失
+        const viewMinX = -appState.panX / appState.zoom;
+        const viewMinY = -appState.panY / appState.zoom;
+        const viewMaxX = (cssW - appState.panX) / appState.zoom;
+        const viewMaxY = (cssH - appState.panY) / appState.zoom;
         const step = appState.zoom < 0.45 ? GRID_STEP * 5 : GRID_STEP * 2;
-        const startX = Math.floor(topLeft.x / step) * step;
-        const endX = Math.ceil(botRight.x / step) * step;
-        const startY = Math.floor(topLeft.y / step) * step;
-        const endY = Math.ceil(botRight.y / step) * step;
+        const startX = Math.floor(viewMinX / step) * step;
+        const endX = Math.ceil(viewMaxX / step) * step;
+        const startY = Math.floor(viewMinY / step) * step;
+        const endY = Math.ceil(viewMaxY / step) * step;
 
         ctx.save();
         if (a4) {
-          // A4 紙面上繪製建築藍圖細網格（涵蓋延伸連接畫布）
+          // A4 紙面上繪製建築藍圖細網格（涵蓋整個可見範圍與延伸連接畫布）
           const endGridX = a4.x + a4.width;
           const endGridY = a4.y + a4.height;
+          const gridStartX = Math.floor(Math.max(a4.x, viewMinX) / step) * step;
+          const gridEndX = Math.ceil(Math.min(endGridX, viewMaxX) / step) * step;
+          const gridStartY = Math.floor(Math.max(a4.y, viewMinY) / step) * step;
+          const gridEndY = Math.ceil(Math.min(endGridY, viewMaxY) / step) * step;
           ctx.beginPath();
           ctx.rect(a4.x, a4.y, a4.width, a4.height);
           ctx.clip();
           ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
           ctx.lineWidth = 1 / appState.zoom;
           ctx.beginPath();
-          for (let x = startX; x <= endX; x += step) {
+          for (let x = gridStartX; x <= gridEndX; x += step) {
             ctx.moveTo(x, a4.y);
             ctx.lineTo(x, endGridY);
           }
-          for (let y = startY; y <= endY; y += step) {
+          for (let y = gridStartY; y <= gridEndY; y += step) {
             ctx.moveTo(a4.x, y);
             ctx.lineTo(endGridX, y);
           }
