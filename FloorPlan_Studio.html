@@ -1073,6 +1073,10 @@
               <svg viewBox="0 0 24 24"><polygon points="2,9 13,9 13,4.5 22,12 13,19.5 13,15 2,15" fill="currentColor" fill-opacity="0.25"/></svg>
               <span>粗的箭頭</span>
             </button>
+            <button class="tool-btn" data-tool="shape_thin_arrow" title="拖曳方向與長度繪製細箭頭（或單擊放置水平細箭頭）">
+              <svg viewBox="0 0 24 24"><line x1="3" y1="12" x2="20" y2="12"/><polyline points="14,6.5 20.5,12 14,17.5"/></svg>
+              <span>細的箭頭</span>
+            </button>
             <button class="tool-btn" data-tool="shape_u" title="拖曳或單擊繪製ㄇ字型幾何框（可在右側一鍵旋轉開口方向）">
               <svg viewBox="0 0 24 24"><polyline points="4,20 4,5 20,5 20,20" stroke-width="2.2"/></svg>
               <span>ㄇ字型</span>
@@ -2806,13 +2810,14 @@
          6. 雙圖層與向量繪圖物件工廠函式
          ======================================================================== */
 
-      /** @type {Object<string, {name: string, w: number, h: number, fillMode: string}>} 新增幾何繪圖工具設定表 */
+      /** @type {Object<string, {name: string, w: number, h: number, fillMode: string, strokeWidth?: number}>} 新增幾何繪圖工具設定表 */
       const GEOMETRIC_SHAPE_META = {
         shape_square: { name: '正方形', w: 80, h: 80, fillMode: 'none' },
         shape_rect: { name: '長方形', w: 120, h: 72, fillMode: 'none' },
         shape_circle: { name: '圓形', w: 84, h: 84, fillMode: 'none' },
         shape_triangle: { name: '三角形', w: 96, h: 82, fillMode: 'none' },
         shape_thick_arrow: { name: '粗的箭頭', w: 110, h: 46, fillMode: 'solid' },
+        shape_thin_arrow: { name: '細的箭頭', w: 110, h: 28, fillMode: 'none', strokeWidth: 2 },
         shape_u: { name: 'ㄇ字型', w: 100, h: 74, fillMode: 'none' },
         shape_l_0: { name: 'L型 (0°)', w: 100, h: 100, fillMode: 'none' },
         shape_l_90: { name: 'L型 (90°)', w: 100, h: 100, fillMode: 'none' },
@@ -2821,7 +2826,7 @@
       };
 
       /**
-       * 判斷指定物件或工具類型是否屬於幾何圖形（正方形、長方形、圓形、三角形、粗的箭頭、ㄇ字型）。
+       * 判斷指定物件或工具類型是否屬於幾何圖形（正方形、長方形、圓形、三角形、粗的箭頭、細的箭頭、ㄇ字型與 L 型）。
        * @param {string} type - 物件類型名稱
        * @returns {boolean} 是否為幾何圖形
        */
@@ -2830,7 +2835,7 @@
       }
 
       /**
-       * 建立幾何圖形物件（正方形、長方形、圓形、三角形、粗的箭頭、ㄇ字型）。
+       * 建立幾何圖形物件（正方形、長方形、圓形、三角形、粗的箭頭、細的箭頭、ㄇ字型與 L 型）。
        * @param {string} shapeType - 幾何圖形類型
        * @param {number} x - 中心世界 X 座標
        * @param {number} y - 中心世界 Y 座標
@@ -2858,7 +2863,7 @@
           flipX: 1,
           flipY: 1,
           color: appState.defaults.color,
-          strokeWidth: appState.defaults.strokeWidth,
+          strokeWidth: typeof meta.strokeWidth === 'number' ? meta.strokeWidth : appState.defaults.strokeWidth,
           dashStyle: appState.defaults.dashStyle,
           dashGap: appState.defaults.dashGap,
           hollowLine: Boolean(appState.defaults.hollowLine),
@@ -3955,14 +3960,14 @@
       }
 
       /**
-       * 繪製幾何向量圖形物件（正方形、長方形、圓形、三角形、粗的箭頭、ㄇ字型）。
+       * 繪製幾何向量圖形物件（正方形、長方形、圓形、三角形、粗的箭頭、細的箭頭、ㄇ字型與 L 型）。
        * @param {CanvasRenderingContext2D} ctx - 繪圖環境
        * @param {Object} obj - 幾何圖形物件
        */
       function drawGeometricShapeObject(ctx, obj) {
         const w = Math.max(4, obj.width || 80);
         const h = Math.max(4, obj.height || 80);
-        const sw = obj.strokeWidth || 6;
+        const sw = obj.strokeWidth || (obj.type === 'shape_thin_arrow' ? 2 : 6);
         const color = obj.color || '#000000';
         const fillMode = obj.fillMode || 'none';
 
@@ -4002,6 +4007,34 @@
           ctx.lineTo(neckX, shaftHalfH);
           ctx.lineTo(tailX, shaftHalfH);
           ctx.closePath();
+        } else if (obj.type === 'shape_thin_arrow') {
+          // 細的箭頭：纖細直線桿身（支援虛線）搭配前端俐落 V 型或可填滿三角箭頭
+          const headLen = Math.min(w * 0.42, Math.max(10, h * 0.65));
+          const tipX = w / 2;
+          const tailX = -w / 2;
+          const headBaseX = tipX - headLen;
+          const shaftEndX = fillMode !== 'none' ? headBaseX : tipX;
+
+          ctx.beginPath();
+          ctx.moveTo(tailX, 0);
+          ctx.lineTo(shaftEndX, 0);
+          ctx.stroke();
+
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.moveTo(headBaseX, -h / 2);
+          ctx.lineTo(tipX, 0);
+          ctx.lineTo(headBaseX, h / 2);
+          if (fillMode !== 'none') {
+            ctx.closePath();
+            ctx.save();
+            ctx.globalAlpha = fillMode === 'soft' ? 0.25 : 1;
+            ctx.fill();
+            ctx.restore();
+          }
+          ctx.stroke();
+          ctx.restore();
+          return;
         } else if (obj.type === 'shape_u' || obj.type.startsWith('shape_l_')) {
           // ㄇ字型與四種旋轉 L 型開口折線圖形
           const hw = w / 2;
@@ -5485,6 +5518,7 @@
           shape_circle: '圓形 / 橢圓',
           shape_triangle: '三角形',
           shape_thick_arrow: '粗的箭頭',
+          shape_thin_arrow: '細的箭頭',
           shape_u: 'ㄇ字型',
           shape_l_0: 'L型 (0°)',
           shape_l_90: 'L型 (90°)',
@@ -6670,6 +6704,7 @@
           shape_circle: '圓形（拖曳或單擊放置）',
           shape_triangle: '三角形（拖曳或單擊放置）',
           shape_thick_arrow: '粗的箭頭（拖曳方向或單擊放置）',
+          shape_thin_arrow: '細的箭頭（拖曳方向或單擊放置）',
           shape_u: 'ㄇ字型（拖曳或單擊放置）',
           shape_l_0: 'L型 0°（拖曳或單擊放置）',
           shape_l_90: 'L型 90°（拖曳或單擊放置）',
@@ -7278,7 +7313,7 @@
 
         if (canvasInteract.mode === 'drawShape') {
           const t = canvasInteract.tempDraw;
-          if (t.type === 'shape_thick_arrow') {
+          if (t.type === 'shape_thick_arrow' || t.type === 'shape_thin_arrow') {
             const pt = applyOrthoSnap(t.startX, t.startY, world.x, world.y);
             const dx = pt.x - t.startX;
             const dy = pt.y - t.startY;
@@ -7286,7 +7321,9 @@
             t.x = (t.startX + pt.x) / 2;
             t.y = (t.startY + pt.y) / 2;
             t.width = Math.max(24, Math.round(len));
-            t.height = clamp(Math.round(len * 0.42), 28, 72);
+            t.height = t.type === 'shape_thin_arrow'
+              ? clamp(Math.round(len * 0.24), 16, 36)
+              : clamp(Math.round(len * 0.42), 28, 72);
             t.rotation = len >= 2 ? normalizeDeg(Math.atan2(dy, dx) * 180 / Math.PI) : 0;
             measureEl.textContent = `箭頭長：${t.width} px ｜ 角度：${t.rotation.toFixed(1)}°`;
           } else {
