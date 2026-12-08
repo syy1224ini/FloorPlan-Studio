@@ -1540,16 +1540,165 @@
       }
 
       /**
+       * 強制將世界座標對齊至主網格（20px）的交點或相鄰兩交點的中點（即 GRID_STEP = 10px 之整數倍）。
+       * @param {number} value - 原始世界座標值
+       * @returns {number} 對齊至網格交點／中點的座標值
+       */
+      function forceSnapGridPoint(value) {
+        return Math.round(value / GRID_STEP) * GRID_STEP;
+      }
+
+      /**
+       * 判斷指定物件或工具類型是否受「各頂點強制對齊網格交點或兩交點中點」規則約束。
+       * 兩種箭頭（粗的箭頭、細的箭頭）、文字標籤與底圖影像不受此規則影響；單開門與其他繪圖向量皆受影響。
+       * @param {string} type - 物件或工具類型代碼
+       * @returns {boolean} 是否強制對齊頂點至網格交點／中點
+       */
+      function shouldForceVertexGridSnap(type) {
+        if (!type) return false;
+        if (type === 'shape_thick_arrow' || type === 'shape_thin_arrow' || type === 'text' || type === 'image') {
+          return false;
+        }
+        return true;
+      }
+
+      /**
+       * 將受規則約束的繪圖向量物件各頂點（圓形為上下左右四點）強制對齊至網格交點或兩交點中點（10px 步進）。
+       * @param {Object} obj - 目標向量圖層或暫存預覽物件
+       * @returns {Object} 對齊完成後的同一物件
+       */
+      function snapVectorVerticesToGrid(obj) {
+        if (!obj || !shouldForceVertexGridSnap(obj.type)) return obj;
+
+        if (obj.type === 'line' || obj.type === 'dimension') {
+          obj.x1 = forceSnapGridPoint(obj.x1);
+          obj.y1 = forceSnapGridPoint(obj.y1);
+          obj.x2 = forceSnapGridPoint(obj.x2);
+          obj.y2 = forceSnapGridPoint(obj.y2);
+          return obj;
+        }
+
+        if (obj.type === 'curve_line') {
+          obj.x1 = forceSnapGridPoint(obj.x1);
+          obj.y1 = forceSnapGridPoint(obj.y1);
+          obj.x2 = forceSnapGridPoint(obj.x2);
+          obj.y2 = forceSnapGridPoint(obj.y2);
+          const peaks = ensureCurveLinePeaks(obj);
+          for (const pk of peaks) {
+            pk.x = forceSnapGridPoint(pk.x);
+            pk.y = forceSnapGridPoint(pk.y);
+          }
+          obj.vx = peaks[0].x;
+          obj.vy = peaks[0].y;
+          return obj;
+        }
+
+        if (obj.type === 'polyline') {
+          if (Array.isArray(obj.points)) {
+            for (const pt of obj.points) {
+              pt.x = forceSnapGridPoint(pt.x);
+              pt.y = forceSnapGridPoint(pt.y);
+            }
+          }
+          return obj;
+        }
+
+        if (typeof obj.x !== 'number' || typeof obj.y !== 'number' || typeof obj.width !== 'number' || typeof obj.height !== 'number') {
+          return obj;
+        }
+
+        const normRot = Math.round(normalizeDeg(obj.rotation || 0));
+        const isOrtho = Math.abs(normalizeDeg(obj.rotation || 0) - normRot) < 1e-4 && (normRot % 90 === 0);
+        if (!isOrtho) {
+          // 非 90° 倍數斜角旋轉時，維持幾何尺寸不變並將中心吸附至最近格點
+          obj.x = forceSnapGridPoint(obj.x);
+          obj.y = forceSnapGridPoint(obj.y);
+          return obj;
+        }
+
+        const swapped = normRot % 180 === 90;
+
+        if (obj.type === 'shape_circle') {
+          // 圓形：上下左右四點 (x, y±h/2) 與 (x±w/2, y) 皆須在 10px 格點上 => 中心為 10 倍數、半徑為 10 倍數（寬高為 20 倍數）
+          obj.x = forceSnapGridPoint(obj.x);
+          obj.y = forceSnapGridPoint(obj.y);
+          const halfW = Math.max(GRID_STEP, forceSnapGridPoint(obj.width / 2));
+          const halfH = Math.max(GRID_STEP, forceSnapGridPoint(obj.height / 2));
+          obj.width = halfW * 2;
+          obj.height = halfH * 2;
+          return obj;
+        }
+
+        if (obj.type === 'shape_triangle') {
+          // 三角形：頂點 (0,-h/2) 與底邊兩端 (±w/2, h/2) 皆須在 10px 格點上 => 軸對稱軸中心為 10 倍數、底寬為 20 倍數、高兩端為 10 倍數
+          const halfW = Math.max(GRID_STEP, forceSnapGridPoint(obj.width / 2));
+          obj.width = halfW * 2;
+          if (!swapped) {
+            obj.x = forceSnapGridPoint(obj.x);
+            const top = forceSnapGridPoint(obj.y - obj.height / 2);
+            let bottom = forceSnapGridPoint(obj.y + obj.height / 2);
+            if (bottom - top < GRID_STEP) bottom = top + GRID_STEP;
+            obj.height = bottom - top;
+            obj.y = (top + bottom) / 2;
+          } else {
+            obj.y = forceSnapGridPoint(obj.y);
+            const left = forceSnapGridPoint(obj.x - obj.height / 2);
+            let right = forceSnapGridPoint(obj.x + obj.height / 2);
+            if (right - left < GRID_STEP) right = left + GRID_STEP;
+            obj.height = right - left;
+            obj.x = (left + right) / 2;
+          }
+          return obj;
+        }
+
+        if (obj.type === 'shape_square') {
+          const left = forceSnapGridPoint(obj.x - obj.width / 2);
+          const top = forceSnapGridPoint(obj.y - obj.height / 2);
+          const side = Math.max(GRID_STEP, forceSnapGridPoint((obj.width + obj.height) / 2));
+          obj.width = side;
+          obj.height = side;
+          obj.x = left + side / 2;
+          obj.y = top + side / 2;
+          return obj;
+        }
+
+        // 長方形、ㄇ字型、L 型、單開門、雙開門、拉門、窗戶、樓梯：確保四邊頂點皆精準落在 10px 格點上
+        const worldW = swapped ? obj.height : obj.width;
+        const worldH = swapped ? obj.width : obj.height;
+        const left = forceSnapGridPoint(obj.x - worldW / 2);
+        let right = forceSnapGridPoint(obj.x + worldW / 2);
+        if (right - left < GRID_STEP) right = left + GRID_STEP;
+        const top = forceSnapGridPoint(obj.y - worldH / 2);
+        let bottom = forceSnapGridPoint(obj.y + worldH / 2);
+        if (bottom - top < GRID_STEP) bottom = top + GRID_STEP;
+
+        const nextWorldW = right - left;
+        const nextWorldH = bottom - top;
+        obj.x = (left + right) / 2;
+        obj.y = (top + bottom) / 2;
+        if (swapped) {
+          obj.height = nextWorldW;
+          obj.width = nextWorldH;
+        } else {
+          obj.width = nextWorldW;
+          obj.height = nextWorldH;
+        }
+        return obj;
+      }
+
+      /**
        * 當按住 Shift 鍵時，將終點座標約束為相對於起點的水平、垂直或 45 度方向。
        * @param {number} x1 - 起點 X 座標
        * @param {number} y1 - 起點 Y 座標
        * @param {number} x2 - 目前終點 X 座標
        * @param {number} y2 - 目前終點 Y 座標
+       * @param {boolean} [forceGrid=false] - 是否強制將落點吸附至網格交點或中點（不受網格吸附開關影響）
        * @returns {{x: number, y: number}} 約束後的終點座標
        */
-      function applyOrthoSnap(x1, y1, x2, y2) {
+      function applyOrthoSnap(x1, y1, x2, y2, forceGrid = false) {
+        const snapFn = forceGrid ? forceSnapGridPoint : snapCoord;
         if (!appState.isShiftDown) {
-          return { x: snapCoord(x2), y: snapCoord(y2) };
+          return { x: snapFn(x2), y: snapFn(y2) };
         }
         const dx = x2 - x1;
         const dy = y2 - y1;
@@ -1559,10 +1708,18 @@
         const snappedAngle = Math.round(angle / (Math.PI / 4)) * (Math.PI / 4);
         let nx = x1 + len * Math.cos(snappedAngle);
         let ny = y1 + len * Math.sin(snappedAngle);
-        if (appState.snapToGrid) {
-          // 在 0 度或 90 度方向保持另一軸完全對齊起點
-          if (Math.abs(Math.cos(snappedAngle)) < 0.01) nx = x1;
-          else if (Math.abs(Math.sin(snappedAngle)) < 0.01) ny = y1;
+        if (forceGrid || appState.snapToGrid) {
+          // 在 0 度或 90 度方向保持另一軸完全對齊起點，並吸附活動軸至格點
+          if (Math.abs(Math.cos(snappedAngle)) < 0.01) {
+            nx = forceGrid ? forceSnapGridPoint(x1) : x1;
+            ny = snapFn(ny);
+          } else if (Math.abs(Math.sin(snappedAngle)) < 0.01) {
+            nx = snapFn(nx);
+            ny = forceGrid ? forceSnapGridPoint(y1) : y1;
+          } else if (forceGrid) {
+            nx = forceSnapGridPoint(nx);
+            ny = forceSnapGridPoint(ny);
+          }
         }
         return { x: nx, y: ny };
       }
@@ -2813,12 +2970,12 @@
       /** @type {Object<string, {name: string, w: number, h: number, fillMode: string, strokeWidth?: number}>} 新增幾何繪圖工具設定表 */
       const GEOMETRIC_SHAPE_META = {
         shape_square: { name: '正方形', w: 80, h: 80, fillMode: 'none' },
-        shape_rect: { name: '長方形', w: 120, h: 72, fillMode: 'none' },
-        shape_circle: { name: '圓形', w: 84, h: 84, fillMode: 'none' },
-        shape_triangle: { name: '三角形', w: 96, h: 82, fillMode: 'none' },
+        shape_rect: { name: '長方形', w: 120, h: 70, fillMode: 'none' },
+        shape_circle: { name: '圓形', w: 80, h: 80, fillMode: 'none' },
+        shape_triangle: { name: '三角形', w: 100, h: 80, fillMode: 'none' },
         shape_thick_arrow: { name: '粗的箭頭', w: 110, h: 46, fillMode: 'solid' },
         shape_thin_arrow: { name: '細的箭頭', w: 110, h: 28, fillMode: 'none', strokeWidth: 2 },
-        shape_u: { name: 'ㄇ字型', w: 100, h: 74, fillMode: 'none' },
+        shape_u: { name: 'ㄇ字型', w: 100, h: 70, fillMode: 'none' },
         shape_l_0: { name: 'L型 (0°)', w: 100, h: 100, fillMode: 'none' },
         shape_l_90: { name: 'L型 (90°)', w: 100, h: 100, fillMode: 'none' },
         shape_l_180: { name: 'L型 (180°)', w: 100, h: 100, fillMode: 'none' },
@@ -2848,7 +3005,7 @@
         const meta = GEOMETRIC_SHAPE_META[shapeType] || GEOMETRIC_SHAPE_META.shape_rect;
         const w = width || meta.w;
         const h = shapeType === 'shape_square' ? w : (height || meta.h);
-        return {
+        const obj = {
           id: generateLayerId(),
           name: meta.name,
           category: 'vector',
@@ -2870,6 +3027,7 @@
           hollowFillColor: appState.defaults.hollowFillColor || '#FFFFFF',
           fillMode: meta.fillMode
         };
+        return snapVectorVerticesToGrid(obj);
       }
 
       /**
@@ -2889,11 +3047,11 @@
           stair: '樓梯符號'
         };
         const defaultDims = {
-          door_single: { w: 72, h: 72 },
-          door_double: { w: 120, h: 64 },
-          door_sliding: { w: 110, h: 18 },
-          window: { w: 100, h: 14 },
-          stair: { w: 140, h: 76 }
+          door_single: { w: 80, h: 80 },
+          door_double: { w: 120, h: 60 },
+          door_sliding: { w: 110, h: 20 },
+          window: { w: 100, h: 20 },
+          stair: { w: 140, h: 80 }
         };
         const dim = defaultDims[symbolType] || { w: 80, h: 60 };
         const suffix = symbolType === 'door_single'
@@ -2906,8 +3064,8 @@
           type: symbolType,
           visible: true,
           locked: false,
-          x: snapCoord(center.x),
-          y: snapCoord(center.y),
+          x: forceSnapGridPoint(center.x),
+          y: forceSnapGridPoint(center.y),
           width: dim.w,
           height: dim.h,
           rotation: normalizeDeg(initRotation),
@@ -2916,6 +3074,7 @@
           color: appState.defaults.color,
           strokeWidth: 2
         };
+        snapVectorVerticesToGrid(obj);
         appState.layers.push(obj);
         setActiveTool('select');
         selectLayer(obj.id);
@@ -2944,7 +3103,8 @@
           bold: appState.defaults.bold,
           color: appState.defaults.color,
           rotation: 0,
-          bgBox: appState.defaults.bgBox
+          bgBox: appState.defaults.bgBox,
+          vertical: false
         };
         appState.layers.push(obj);
         setActiveTool('select');
@@ -3722,42 +3882,105 @@
       }
 
       /**
-       * 繪製房間文字標籤物件（支援多行與可選白色遮罩底框）。
+       * 計算文字標籤於橫式或直式排版下的內容尺寸、欄列資料與邊距。
+       * @param {CanvasRenderingContext2D} ctx - 繪圖環境
+       * @param {Object} obj - 文字標籤物件
+       * @returns {{vertical: boolean, fontSize: number, lines: Array<string>, columns: Array<Array<string>>, lineHeight: number, colWidth: number, charStep: number, contentW: number, contentH: number, padX: number, padY: number}} 文字排版度量資訊
+       */
+      function getTextLayoutMetrics(ctx, obj) {
+        const fontSize = obj.fontSize || 16;
+        const rawLines = (obj.text || '文字').split('\n');
+        const isVertical = Boolean(obj.vertical);
+
+        if (isVertical) {
+          const columns = rawLines.map((line) => Array.from(line));
+          const colWidth = fontSize * 1.18;
+          const charStep = fontSize * 1.12;
+          const maxChars = Math.max(1, ...columns.map((col) => col.length));
+          const contentW = Math.max(1, columns.length) * colWidth;
+          const contentH = maxChars * charStep;
+          const padX = Math.max(8, fontSize * 0.35);
+          const padY = Math.max(8, fontSize * 0.35);
+          return {
+            vertical: true,
+            fontSize,
+            lines: rawLines,
+            columns,
+            lineHeight: charStep,
+            colWidth,
+            charStep,
+            contentW,
+            contentH,
+            padX,
+            padY
+          };
+        }
+
+        ctx.save();
+        ctx.font = `${obj.bold ? 'bold ' : ''}${fontSize}px "Microsoft JhengHei", sans-serif`;
+        let maxW = 0;
+        for (const line of rawLines) {
+          maxW = Math.max(maxW, ctx.measureText(line).width);
+        }
+        ctx.restore();
+        const lineHeight = fontSize * 1.28;
+        const padX = Math.max(10, fontSize * 0.5);
+        const padY = Math.max(6, fontSize * 0.3);
+        return {
+          vertical: false,
+          fontSize,
+          lines: rawLines,
+          columns: [],
+          lineHeight,
+          colWidth: maxW,
+          charStep: lineHeight,
+          contentW: maxW,
+          contentH: rawLines.length * lineHeight,
+          padX,
+          padY
+        };
+      }
+
+      /**
+       * 繪製房間文字標籤物件（支援橫式多行、直式單欄／多欄排法與可選白色遮罩底框）。
        * @param {CanvasRenderingContext2D} ctx - 繪圖環境
        * @param {Object} obj - 文字標籤物件
        */
       function drawTextObject(ctx, obj) {
-        const fontSize = obj.fontSize || 16;
-        const lines = (obj.text || '文字').split('\n');
-        const lineHeight = fontSize * 1.28;
+        const m = getTextLayoutMetrics(ctx, obj);
         ctx.save();
         ctx.translate(obj.x, obj.y);
         ctx.rotate((obj.rotation || 0) * Math.PI / 180);
 
-        ctx.font = `${obj.bold ? 'bold ' : ''}${fontSize}px "Microsoft JhengHei", sans-serif`;
+        ctx.font = `${obj.bold ? 'bold ' : ''}${m.fontSize}px "Microsoft JhengHei", sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-
-        let maxW = 0;
-        for (const line of lines) {
-          maxW = Math.max(maxW, ctx.measureText(line).width);
-        }
-        const totalH = lines.length * lineHeight;
-        const padX = Math.max(8, fontSize * 0.45);
-        const padY = Math.max(4, fontSize * 0.25);
 
         if (obj.bgBox) {
           ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
           ctx.strokeStyle = 'rgba(148, 163, 184, 0.65)';
           ctx.lineWidth = 1;
-          ctx.fillRect(-maxW / 2 - padX, -totalH / 2 - padY, maxW + padX * 2, totalH + padY * 2);
-          ctx.strokeRect(-maxW / 2 - padX, -totalH / 2 - padY, maxW + padX * 2, totalH + padY * 2);
+          ctx.fillRect(-m.contentW / 2 - m.padX, -m.contentH / 2 - m.padY, m.contentW + m.padX * 2, m.contentH + m.padY * 2);
+          ctx.strokeRect(-m.contentW / 2 - m.padX, -m.contentH / 2 - m.padY, m.contentW + m.padX * 2, m.contentH + m.padY * 2);
         }
 
         ctx.fillStyle = obj.color || '#000000';
-        const startY = -(totalH / 2) + lineHeight / 2;
-        for (let i = 0; i < lines.length; i++) {
-          ctx.fillText(lines[i], 0, startY + i * lineHeight);
+        if (m.vertical) {
+          // 直式排版：依繁體中文直書習慣由右至左分欄，各欄內文字由上至下排列
+          const startY = -(m.contentH / 2) + m.charStep / 2;
+          const colCount = m.columns.length;
+          for (let cIdx = 0; cIdx < colCount; cIdx++) {
+            const col = m.columns[cIdx];
+            const colX = (colCount - 1 - cIdx) * m.colWidth - (m.contentW - m.colWidth) / 2;
+            for (let rIdx = 0; rIdx < col.length; rIdx++) {
+              ctx.fillText(col[rIdx], colX, startY + rIdx * m.charStep);
+            }
+          }
+        } else {
+          const startY = -(m.contentH / 2) + m.lineHeight / 2;
+          for (let i = 0; i < m.lines.length; i++) {
+            ctx.fillText(m.lines[i], 0, startY + i * m.lineHeight);
+          }
         }
         ctx.restore();
       }
@@ -4246,26 +4469,16 @@
       }
 
       /**
-       * 測量文字標籤於本地座標下的邊界寬高。
+       * 測量文字標籤於本地座標下的邊界寬高（支援橫式與直式排版）。
        * @param {CanvasRenderingContext2D} ctx - 繪圖環境
        * @param {Object} obj - 文字標籤物件
        * @returns {{w: number, h: number}} 本地邊界寬高
        */
       function getTextLocalBounds(ctx, obj) {
-        const fontSize = obj.fontSize || 16;
-        const lines = (obj.text || '文字').split('\n');
-        ctx.save();
-        ctx.font = `${obj.bold ? 'bold ' : ''}${fontSize}px "Microsoft JhengHei", sans-serif`;
-        let maxW = 0;
-        for (const line of lines) {
-          maxW = Math.max(maxW, ctx.measureText(line).width);
-        }
-        ctx.restore();
-        const padX = Math.max(10, fontSize * 0.5);
-        const padY = Math.max(6, fontSize * 0.3);
+        const m = getTextLayoutMetrics(ctx, obj);
         return {
-          w: maxW + padX * 2,
-          h: lines.length * fontSize * 1.28 + padY * 2
+          w: m.contentW + m.padX * 2,
+          h: m.contentH + m.padY * 2
         };
       }
 
@@ -5629,7 +5842,10 @@
         } else if (obj.type === 'text') {
           html += `
             <div class="prop-row">
-              <div class="prop-label"><span>文字內容（支援換行）</span></div>
+              <div class="prop-label">
+                <span>文字內容（支援換行）</span>
+                <button id="btnToggleTextVertical" class="preset-mini-btn ${obj.vertical ? 'active' : ''}" style="padding: 2px 8px; font-size: 11px; line-height: 1.4;" title="切換文字直式／橫式排版">${obj.vertical ? '改橫式' : '改直式'}</button>
+              </div>
               <textarea id="propTextContent" class="prop-textarea" rows="3">${escapeHtml(obj.text || '')}</textarea>
             </div>
             <div class="prop-row">
@@ -6179,6 +6395,27 @@
 
         // 文字標籤控制事件
         if (obj.type === 'text') {
+          const btnToggleVertical = c.querySelector('#btnToggleTextVertical');
+          if (btnToggleVertical) {
+            btnToggleVertical.addEventListener('click', () => {
+              const nextVertical = !obj.vertical;
+              if (nextVertical) {
+                // 若使用者原先以每行單字手動換行模擬直式，切換直式時自動合併為單行以避免拆成多欄橫排
+                const rawLines = (obj.text || '').split('\n');
+                if (rawLines.length > 1 && rawLines.every((line) => Array.from(line.trim()).length <= 1)) {
+                  obj.text = rawLines.map((line) => line.trim()).join('');
+                  obj.name = '標籤：' + (obj.text.split('\n')[0] || '空白');
+                }
+              }
+              obj.vertical = nextVertical;
+              renderLayerList();
+              renderInspector();
+              pushHistory();
+              requestRender();
+              showToast(obj.vertical ? '已切換為直式文字排版' : '已切換為橫式文字排版');
+            });
+          }
+
           const txtEl = c.querySelector('#propTextContent');
           txtEl.addEventListener('input', (e) => {
             obj.text = e.target.value;
@@ -6284,6 +6521,9 @@
         if (rot90Btn) {
           rot90Btn.addEventListener('click', () => {
             obj.rotation = normalizeDeg((obj.rotation || 0) + 90);
+            if (shouldForceVertexGridSnap(obj.type)) {
+              snapVectorVerticesToGrid(obj);
+            }
             renderInspector();
             pushHistory();
             requestRender();
@@ -6518,7 +6758,8 @@
        * @param {boolean} [snapEach=true] - true 對終點座標吸附網格，false 維持群組相對偏移
        */
       function applyMoveOffsetToObject(obj, orig, dx, dy, snapEach = true) {
-        const snapFn = snapEach ? snapCoord : (v) => v;
+        const useForceSnap = snapEach && shouldForceVertexGridSnap(obj.type);
+        const snapFn = useForceSnap ? forceSnapGridPoint : (snapEach ? snapCoord : (v) => v);
         if (obj.type === 'line' || obj.type === 'dimension') {
           const nx1 = snapFn(orig.x1 + dx);
           const ny1 = snapFn(orig.y1 + dy);
@@ -6546,9 +6787,36 @@
             obj.points[i].y = orig.points[i].y + sdy;
           }
         } else {
-          obj.x = snapFn(orig.x + dx);
-          obj.y = snapFn(orig.y + dy);
+          obj.x = useForceSnap ? (orig.x + dx) : snapFn(orig.x + dx);
+          obj.y = useForceSnap ? (orig.y + dy) : snapFn(orig.y + dy);
         }
+        if (useForceSnap) {
+          snapVectorVerticesToGrid(obj);
+        }
+      }
+
+      /**
+       * 以鍵盤方向鍵微調目前選取的單一或複數可見未鎖定向量物件位置（精準位移，不受網格吸附影響）。
+       * @param {number} dx - 世界 X 位移量（px）
+       * @param {number} dy - 世界 Y 位移量（px）
+       * @returns {number} 實際微調的向量物件數量
+       */
+      function nudgeSelectedVectors(dx, dy) {
+        const targets = getSelectedLayers().filter((l) => l && l.visible && !l.locked && l.category === 'vector');
+        if (targets.length === 0) return 0;
+        for (const item of targets) {
+          applyMoveOffsetToObject(item, cloneLayerObject(item), dx, dy, false);
+        }
+        const measureEl = document.getElementById('hudMeasure');
+        if (measureEl) {
+          const dirLabel = dy < 0 ? '↑ 上移' : (dy > 0 ? '↓ 下移' : (dx < 0 ? '← 左移' : '→ 右移'));
+          const stepPx = Math.max(Math.abs(dx), Math.abs(dy));
+          measureEl.textContent = targets.length === 1
+            ? `鍵盤微調：${dirLabel} ${stepPx} px`
+            : `鍵盤微調：${dirLabel} ${stepPx} px（共 ${targets.length} 個向量）`;
+        }
+        requestRender();
+        return targets.length;
       }
 
       /**
@@ -6746,6 +7014,7 @@
             hollowLine: Boolean(appState.defaults.hollowLine),
             hollowFillColor: appState.defaults.hollowFillColor || '#FFFFFF'
           };
+          snapVectorVerticesToGrid(obj);
           appState.layers.push(obj);
           createdId = obj.id;
           pushHistory();
@@ -6943,8 +7212,8 @@
                   const uClick = lenSq > 1e-4
                     ? clamp(((world.x - hit.x1) * dx + (world.y - hit.y1) * dy) / lenSq, 0.04, 0.96)
                     : 0.5;
-                  hit.peaks[nearestIdx].x = snapCoord(hit.x1 + uClick * dx);
-                  hit.peaks[nearestIdx].y = snapCoord(hit.y1 + uClick * dy);
+                  hit.peaks[nearestIdx].x = forceSnapGridPoint(hit.x1 + uClick * dx);
+                  hit.peaks[nearestIdx].y = forceSnapGridPoint(hit.y1 + uClick * dy);
                   hit.vx = hit.peaks[0].x;
                   hit.vy = hit.peaks[0].y;
                 }
@@ -6994,8 +7263,9 @@
           return;
         }
 
-        const sx = snapCoord(world.x);
-        const sy = snapCoord(world.y);
+        const forceToolGrid = shouldForceVertexGridSnap(tool);
+        const sx = forceToolGrid ? forceSnapGridPoint(world.x) : snapCoord(world.x);
+        const sy = forceToolGrid ? forceSnapGridPoint(world.y) : snapCoord(world.y);
 
         if (tool === 'crop_split') {
           canvasInteract.mode = 'drawCanvasCrop';
@@ -7040,7 +7310,7 @@
           } else {
             const pts = canvasInteract.tempDraw.points;
             const last = pts[pts.length - 1];
-            const nextPt = applyOrthoSnap(last.x, last.y, world.x, world.y);
+            const nextPt = applyOrthoSnap(last.x, last.y, world.x, world.y, true);
             if (dist2D(last.x, last.y, nextPt.x, nextPt.y) > 2) {
               pts.push(nextPt);
             }
@@ -7102,15 +7372,25 @@
 
         if (canvasInteract.mode === 'dragMultiObj') {
           const snaps = canvasInteract.multiSnapshots || [];
-          let dx = snapCoord(world.x - canvasInteract.startWorldX);
-          let dy = snapCoord(world.y - canvasInteract.startWorldY);
+          const hasGridSnappedVector = snaps.some((s) => shouldForceVertexGridSnap(s.type));
+          let dx = hasGridSnappedVector
+            ? forceSnapGridPoint(world.x - canvasInteract.startWorldX)
+            : snapCoord(world.x - canvasInteract.startWorldX);
+          let dy = hasGridSnappedVector
+            ? forceSnapGridPoint(world.y - canvasInteract.startWorldY)
+            : snapCoord(world.y - canvasInteract.startWorldY);
           if (appState.isShiftDown) {
             if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
             else dx = 0;
           }
           for (const orig of snaps) {
             const target = appState.layers.find((l) => l.id === orig.id);
-            if (target) applyMoveOffsetToObject(target, orig, dx, dy, false);
+            if (target) {
+              applyMoveOffsetToObject(target, orig, dx, dy, false);
+              if (shouldForceVertexGridSnap(target.type)) {
+                snapVectorVerticesToGrid(target);
+              }
+            }
           }
           requestRender();
           return;
@@ -7148,10 +7428,10 @@
             if (hType === 'p1' || hType === 'p2') {
               const og = getCurveLineGeometry(cloneLayerObject(orig));
               if (hType === 'p1') {
-                const pt = applyOrthoSnap(orig.x2, orig.y2, world.x, world.y);
+                const pt = applyOrthoSnap(orig.x2, orig.y2, world.x, world.y, true);
                 obj.x1 = pt.x; obj.y1 = pt.y;
               } else {
-                const pt = applyOrthoSnap(orig.x1, orig.y1, world.x, world.y);
+                const pt = applyOrthoSnap(orig.x1, orig.y1, world.x, world.y, true);
                 obj.x2 = pt.x; obj.y2 = pt.y;
               }
 
@@ -7163,6 +7443,7 @@
                 obj.vx = obj.peaks[0].x;
                 obj.vy = obj.peaks[0].y;
               }
+              snapVectorVerticesToGrid(obj);
 
               const len = dist2D(obj.x1, obj.y1, obj.x2, obj.y2);
               measureEl.textContent = `跨距：${Math.round(len)} px ｜ 彎曲頂點：${obj.peaks.length} 個`;
@@ -7170,8 +7451,8 @@
               if (!canvasInteract.hasDraggedHandle) return;
               const peaks = ensureCurveLinePeaks(obj);
               const idx = clamp(canvasInteract.dragPolyIndex >= 0 ? canvasInteract.dragPolyIndex : 0, 0, peaks.length - 1);
-              peaks[idx].x = snapCoord(world.x);
-              peaks[idx].y = snapCoord(world.y);
+              peaks[idx].x = forceSnapGridPoint(world.x);
+              peaks[idx].y = forceSnapGridPoint(world.y);
               obj.vx = peaks[0].x;
               obj.vy = peaks[0].y;
               const ng = getCurveLineGeometry(obj);
@@ -7184,10 +7465,10 @@
 
           if (obj.type === 'line' || obj.type === 'dimension') {
             if (hType === 'p1') {
-              const pt = applyOrthoSnap(obj.x2, obj.y2, world.x, world.y);
+              const pt = applyOrthoSnap(obj.x2, obj.y2, world.x, world.y, true);
               obj.x1 = pt.x; obj.y1 = pt.y;
             } else {
-              const pt = applyOrthoSnap(obj.x1, obj.y1, world.x, world.y);
+              const pt = applyOrthoSnap(obj.x1, obj.y1, world.x, world.y, true);
               obj.x2 = pt.x; obj.y2 = pt.y;
             }
             const len = dist2D(obj.x1, obj.y1, obj.x2, obj.y2);
@@ -7200,7 +7481,7 @@
           if (obj.type === 'polyline' && hType === 'polyPt') {
             const idx = canvasInteract.dragPolyIndex;
             const ref = idx > 0 ? obj.points[idx - 1] : obj.points[idx + 1];
-            const pt = ref ? applyOrthoSnap(ref.x, ref.y, world.x, world.y) : { x: snapCoord(world.x), y: snapCoord(world.y) };
+            const pt = ref ? applyOrthoSnap(ref.x, ref.y, world.x, world.y, true) : { x: forceSnapGridPoint(world.x), y: forceSnapGridPoint(world.y) };
             obj.points[idx].x = pt.x;
             obj.points[idx].y = pt.y;
             requestRender();
@@ -7256,8 +7537,9 @@
           }
 
           // 對側邊界固定錨點縮放（拉哪邊只動哪邊，不影響對側邊）
-          const wx = snapCoord(world.x);
-          const wy = snapCoord(world.y);
+          const forceScaleSnap = shouldForceVertexGridSnap(obj.type);
+          const wx = forceScaleSnap ? forceSnapGridPoint(world.x) : snapCoord(world.x);
+          const wy = forceScaleSnap ? forceSnapGridPoint(world.y) : snapCoord(world.y);
           const origRad = (orig.rotation || 0) * Math.PI / 180;
           const oCos = Math.cos(origRad);
           const oSin = Math.sin(origRad);
@@ -7270,7 +7552,7 @@
           let right = orig.width / 2;
           let top = -orig.height / 2;
           let bottom = orig.height / 2;
-          const minSize = 10;
+          const minSize = forceScaleSnap && obj.type === 'shape_circle' ? GRID_STEP * 2 : 10;
 
           const movesRight = hType === 'edgeE' || hType === 'scaleNE' || hType === 'scaleSE';
           const movesLeft = hType === 'edgeW' || hType === 'scaleNW' || hType === 'scaleSW';
@@ -7304,6 +7586,9 @@
           const cy = (top + bottom) / 2;
           obj.x = orig.x + cx * oCos - cy * oSin;
           obj.y = orig.y + cx * oSin + cy * oCos;
+          if (forceScaleSnap) {
+            snapVectorVerticesToGrid(obj);
+          }
           measureEl.textContent = `寬：${obj.width} × 高：${obj.height} px`;
           requestRender();
           return;
@@ -7334,8 +7619,8 @@
             t.rotation = len >= 2 ? normalizeDeg(Math.atan2(dy, dx) * 180 / Math.PI) : 0;
             measureEl.textContent = `箭頭長：${t.width} px ｜ 角度：${t.rotation.toFixed(1)}°`;
           } else {
-            const ex = snapCoord(world.x);
-            const ey = snapCoord(world.y);
+            const ex = forceSnapGridPoint(world.x);
+            const ey = forceSnapGridPoint(world.y);
             let w = Math.abs(ex - t.startX);
             let h = Math.abs(ey - t.startY);
             const signX = ex >= t.startX ? 1 : -1;
@@ -7347,8 +7632,9 @@
             }
             t.x = t.startX + signX * (w / 2);
             t.y = t.startY + signY * (h / 2);
-            t.width = Math.max(8, Math.round(w));
-            t.height = Math.max(8, Math.round(h));
+            t.width = Math.max(GRID_STEP, Math.round(w));
+            t.height = Math.max(GRID_STEP, Math.round(h));
+            snapVectorVerticesToGrid(t);
             measureEl.textContent = `寬：${t.width} × 高：${t.height} px`;
           }
           requestRender();
@@ -7359,12 +7645,12 @@
           const t = canvasInteract.tempDraw;
           if (t.lockedAxis === 'vertical') {
             t.x2 = t.x1;
-            t.y2 = snapCoord(world.y);
+            t.y2 = forceSnapGridPoint(world.y);
           } else if (t.lockedAxis === 'horizontal') {
-            t.x2 = snapCoord(world.x);
+            t.x2 = forceSnapGridPoint(world.x);
             t.y2 = t.y1;
           } else {
-            const pt = applyOrthoSnap(t.x1, t.y1, world.x, world.y);
+            const pt = applyOrthoSnap(t.x1, t.y1, world.x, world.y, true);
             t.x2 = pt.x;
             t.y2 = pt.y;
           }
@@ -7378,7 +7664,7 @@
         if (canvasInteract.mode === 'drawPolyline') {
           const pts = canvasInteract.tempDraw.points;
           const last = pts[pts.length - 1];
-          const pt = applyOrthoSnap(last.x, last.y, world.x, world.y);
+          const pt = applyOrthoSnap(last.x, last.y, world.x, world.y, true);
           canvasInteract.tempDraw.hoverPt = pt;
           const len = dist2D(last.x, last.y, pt.x, pt.y);
           const deg = normalizeDeg(Math.atan2(pt.y - last.y, pt.x - last.x) * 180 / Math.PI);
@@ -7484,6 +7770,9 @@
             const obj = getSelectedLayer();
             if (obj && origSnap) {
               obj.rotation = normalizeDeg((origSnap.rotation || 0) + rotateStep);
+              if (shouldForceVertexGridSnap(obj.type)) {
+                snapVectorVerticesToGrid(obj);
+              }
               showToast(`已旋轉 +${rotateStep}°（目前 ${Math.round(obj.rotation)}°）`);
             }
           }
@@ -7577,6 +7866,7 @@
             if (isDim) {
               obj.label = `${Math.round(len)} cm`;
             }
+            snapVectorVerticesToGrid(obj);
             appState.layers.push(obj);
             createdId = obj.id;
             pushHistory();
@@ -7750,6 +8040,7 @@
             obj.peaks = [{ x: obj.vx, y: obj.vy }];
           }
           if (isDim) obj.label = `${Math.round(dist2D(x1, y1, x2, y2))} cm`;
+          snapVectorVerticesToGrid(obj);
           appState.layers.push(obj);
           setActiveTool('select');
           selectLayer(obj.id);
@@ -7777,6 +8068,7 @@
             hollowLine: Boolean(appState.defaults.hollowLine),
             hollowFillColor: appState.defaults.hollowFillColor || '#FFFFFF'
           };
+          snapVectorVerticesToGrid(obj);
           appState.layers.push(obj);
           setActiveTool('select');
           selectLayer(obj.id);
@@ -8208,7 +8500,10 @@
         // 視窗大小改變自動重新渲染
         window.addEventListener('resize', requestRender);
 
-        // 全域鍵盤快捷鍵
+        // 全域鍵盤快捷鍵（含選取單一／複數向量時方向鍵 1px 微調）
+        let nudgePendingHistory = false;
+        let nudgeHistoryTimer = null;
+
         window.addEventListener('keydown', (e) => {
           const activeTag = document.activeElement ? document.activeElement.tagName : '';
           const isEditingText = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
@@ -8232,6 +8527,28 @@
               mainCanvas.style.cursor = 'grab';
             }
             return;
+          }
+
+          // 選取單一或複數向量物件時，支援鍵盤上下左右鍵精準移動 1px
+          const preprocessModalEl = document.getElementById('preprocessModal');
+          const isPreprocessOpen = preprocessModalEl && preprocessModalEl.classList.contains('open');
+          if (!isPreprocessOpen && !e.ctrlKey && !e.metaKey && !e.altKey &&
+              (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+            const dx = e.key === 'ArrowLeft' ? -1 : (e.key === 'ArrowRight' ? 1 : 0);
+            const dy = e.key === 'ArrowUp' ? -1 : (e.key === 'ArrowDown' ? 1 : 0);
+            if (nudgeSelectedVectors(dx, dy) > 0) {
+              e.preventDefault();
+              nudgePendingHistory = true;
+              if (nudgeHistoryTimer) clearTimeout(nudgeHistoryTimer);
+              nudgeHistoryTimer = setTimeout(() => {
+                if (nudgePendingHistory) {
+                  nudgePendingHistory = false;
+                  pushHistory();
+                }
+                nudgeHistoryTimer = null;
+              }, 350);
+              return;
+            }
           }
 
           if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
@@ -8277,6 +8594,15 @@
             if (canvasInteract.mode !== 'pan') {
               mainCanvas.style.cursor = appState.activeTool === 'select' ? 'default' : 'crosshair';
             }
+          }
+          if (nudgePendingHistory &&
+              (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+            if (nudgeHistoryTimer) {
+              clearTimeout(nudgeHistoryTimer);
+              nudgeHistoryTimer = null;
+            }
+            nudgePendingHistory = false;
+            pushHistory();
           }
         });
       }
