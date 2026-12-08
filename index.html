@@ -994,7 +994,7 @@
         <button id="btnFitA4" class="top-btn success-btn" title="自動計算所有物件邊界，置中並等比縮放至符合 A4 頁面內">
           🎯 一鍵置中縮放至 A4
         </button>
-        <label class="toggle-chip" title="開啟後繪圖端點與物件將自動吸附至 10px 網格點">
+        <label class="toggle-chip" title="開啟後繪圖端點與物件將自動吸附至 5px 網格點">
           <input type="checkbox" id="chkSnapGrid" checked>
           <span>🧲 網格吸附</span>
         </label>
@@ -1375,8 +1375,11 @@
         landscape: { width: 1123, height: 794, label: 'A4 橫式 (297×210mm)' }
       };
 
-      /** @type {number} 網格基本步進（像素） */
-      const GRID_STEP = 10;
+      /** @type {number} 網格基本步進（像素，全體圖形統一以 5px 為單位） */
+      const GRID_STEP = 5;
+
+      /** @type {number} 畫布背景建築藍圖視覺網格主間距（像素） */
+      const VISUAL_GRID_STEP = 20;
 
       /** @type {number} 最大復原歷史紀錄步數 */
       const MAX_HISTORY = 50;
@@ -1550,9 +1553,9 @@
       }
 
       /**
-       * 強制將世界座標對齊至主網格（20px）的交點或相鄰兩交點的中點（即 GRID_STEP = 10px 之整數倍）。
+       * 強制將世界座標對齊至 GRID_STEP（5px）之整數倍。
        * @param {number} value - 原始世界座標值
-       * @returns {number} 對齊至網格交點／中點的座標值
+       * @returns {number} 對齊至 5px 步距格點的座標值
        */
       function forceSnapGridPoint(value) {
         return forceSnapToStep(value, GRID_STEP);
@@ -1560,22 +1563,19 @@
 
       /**
        * 取得指定物件或工具類型的強制吸附單位步距（px）。
-       * 窗戶（window）、拉門（door_sliding）與樓梯（stair）以 5px 為單位，其餘受約束物件為 GRID_STEP（10px）。
+       * 全體受約束繪圖向量統一以 GRID_STEP（5px）為單位。
        * @param {string} type - 物件或工具類型代碼
        * @returns {number} 對應的吸附步距（px）
        */
       function getObjectGridSnapStep(type) {
-        if (type === 'window' || type === 'door_sliding' || type === 'stair') {
-          return 5;
-        }
         return GRID_STEP;
       }
 
       /**
-       * 判斷指定物件或工具類型是否受「各頂點強制對齊網格交點或兩交點中點」規則約束。
+       * 判斷指定物件或工具類型是否受「各頂點強制對齊 5px 網格步距」規則約束。
        * 兩種箭頭（粗的箭頭、細的箭頭）、文字標籤與底圖影像不受此規則影響；單開門、窗戶、拉門、樓梯與其他繪圖向量皆受影響。
        * @param {string} type - 物件或工具類型代碼
-       * @returns {boolean} 是否強制對齊頂點至網格交點／中點
+       * @returns {boolean} 是否強制對齊頂點至 5px 步距格點
        */
       function shouldForceVertexGridSnap(type) {
         if (!type) return false;
@@ -1586,7 +1586,7 @@
       }
 
       /**
-       * 將受規則約束的繪圖向量物件各頂點（圓形為上下左右四點）強制對齊至對應步距格點（一般為 10px，窗戶／拉門／樓梯為 5px）。
+       * 將受規則約束的繪圖向量物件各頂點（圓形為上下左右四點）強制對齊至 GRID_STEP（5px）步距格點。
        * @param {Object} obj - 目標向量圖層或暫存預覽物件
        * @returns {Object} 對齊完成後的同一物件
        */
@@ -1634,7 +1634,7 @@
         const normRot = Math.round(normalizeDeg(obj.rotation || 0));
         const isOrtho = Math.abs(normalizeDeg(obj.rotation || 0) - normRot) < 1e-4 && (normRot % 90 === 0);
         if (!isOrtho) {
-          // 非 90° 倍數斜角旋轉時，維持幾何尺寸不變並將中心吸附至最近步距格點
+          // 非 90° 倍數斜角旋轉時，維持幾何尺寸不變並將中心吸附至最近 5px 步距格點
           obj.x = forceSnapToStep(obj.x, objStep);
           obj.y = forceSnapToStep(obj.y, objStep);
           return obj;
@@ -1643,7 +1643,7 @@
         const swapped = normRot % 180 === 90;
 
         if (obj.type === 'shape_circle') {
-          // 圓形：上下左右四點 (x, y±h/2) 與 (x±w/2, y) 皆須在 10px 格點上 => 中心為 10 倍數、半徑為 10 倍數（寬高為 20 倍數）
+          // 圓形：上下左右四點 (x, y±h/2) 與 (x±w/2, y) 皆須在 5px 格點上 => 中心為 5 倍數、半徑為 5 倍數（寬高為 10 倍數）
           obj.x = forceSnapGridPoint(obj.x);
           obj.y = forceSnapGridPoint(obj.y);
           const halfW = Math.max(GRID_STEP, forceSnapGridPoint(obj.width / 2));
@@ -1654,7 +1654,7 @@
         }
 
         if (obj.type === 'shape_triangle') {
-          // 三角形：頂點 (0,-h/2) 與底邊兩端 (±w/2, h/2) 皆須在 10px 格點上 => 軸對稱軸中心為 10 倍數、底寬為 20 倍數、高兩端為 10 倍數
+          // 三角形：頂點 (0,-h/2) 與底邊兩端 (±w/2, h/2) 皆須在 5px 格點上 => 軸對稱軸中心為 5 倍數、底寬為 10 倍數、高兩端為 5 倍數
           const halfW = Math.max(GRID_STEP, forceSnapGridPoint(obj.width / 2));
           obj.width = halfW * 2;
           if (!swapped) {
@@ -1687,7 +1687,7 @@
         }
 
         if (obj.type === 'door_single') {
-          // 單開門：保留既有的 1px 精調長寬（拖曳長寬時不受網格交點／中點限制），僅將基準角點對齊至 10px 格點
+          // 單開門：保留既有的 1px 精調長寬（拖曳長寬時不受網格限制），僅將基準角點對齊至 5px 格點
           const worldW = swapped ? obj.height : obj.width;
           const worldH = swapped ? obj.width : obj.height;
           const left = forceSnapGridPoint(obj.x - worldW / 2);
@@ -1697,7 +1697,7 @@
           return obj;
         }
 
-        // 長方形、ㄇ字型、L 型、雙開門（10px）及拉門、窗戶、樓梯（5px）：確保四邊頂點皆精準落在對應步距格點上且移動時不因浮點誤差改變寬高
+        // 長方形、ㄇ字型、L 型、雙開門、拉門、窗戶、樓梯：確保四邊頂點皆精準落在 5px 格點上且移動時不因浮點誤差改變寬高
         const worldW = swapped ? obj.height : obj.width;
         const worldH = swapped ? obj.width : obj.height;
         const nextWorldW = Math.max(objStep, forceSnapToStep(worldW, objStep));
@@ -3361,7 +3361,7 @@
         const viewMinY = -appState.panY / appState.zoom;
         const viewMaxX = (cssW - appState.panX) / appState.zoom;
         const viewMaxY = (cssH - appState.panY) / appState.zoom;
-        const step = appState.zoom < 0.45 ? GRID_STEP * 5 : GRID_STEP * 2;
+        const step = appState.zoom < 0.45 ? 50 : VISUAL_GRID_STEP;
         const startX = Math.floor(viewMinX / step) * step;
         const endX = Math.ceil(viewMaxX / step) * step;
         const startY = Math.floor(viewMinY / step) * step;
@@ -7574,7 +7574,7 @@
             return;
           }
 
-          // 對側邊界固定錨點縮放（拉哪邊只動哪邊，不影響對側邊）；單開門以 1px 微調，窗戶／拉門／樓梯以 5px 為單位，其餘受約束物件為 10px（圓形 20px）
+          // 對側邊界固定錨點縮放（拉哪邊只動哪邊，不影響對側邊）；單開門以 1px 微調，其餘受約束物件統一以 5px（圓形與三角形底寬 10px）步進
           const isSingleDoor1PxResize = obj.type === 'door_single';
           const forceScaleSnap = !isSingleDoor1PxResize && shouldForceVertexGridSnap(obj.type);
           const scaleStep = getObjectGridSnapStep(obj.type);
@@ -7617,7 +7617,7 @@
             if (movesTop) top = bottom - Math.max(minSize, Math.round(bottom - top));
           }
 
-          // 正方形、圓形、三角形、窗戶／拉門／樓梯與底圖縮放時嚴格固定對側邊錨點不動，並同步符合對應步距規則
+          // 正方形、圓形、三角形、一般盒狀與建築符號及底圖縮放時嚴格固定對側邊錨點不動，並同步符合 5px 步距規則
           const isCornerHandle = hType === 'scaleNW' || hType === 'scaleNE' || hType === 'scaleSE' || hType === 'scaleSW';
           if (obj.type === 'shape_square') {
             const side = Math.max(minSize, forceSnapGridPoint(Math.max(right - left, bottom - top)));
@@ -7626,21 +7626,21 @@
             if (movesTop && !movesBottom) top = bottom - side;
             else bottom = top + side;
           } else if (obj.type === 'shape_circle') {
-            const step20 = GRID_STEP * 2;
+            const doubleStep = GRID_STEP * 2;
             if (movesLeft || movesRight) {
-              const snappedW = Math.max(step20, Math.round((right - left) / step20) * step20);
+              const snappedW = Math.max(doubleStep, Math.round((right - left) / doubleStep) * doubleStep);
               if (movesLeft && !movesRight) left = right - snappedW;
               else right = left + snappedW;
             }
             if (movesTop || movesBottom) {
-              const snappedH = Math.max(step20, Math.round((bottom - top) / step20) * step20);
+              const snappedH = Math.max(doubleStep, Math.round((bottom - top) / doubleStep) * doubleStep);
               if (movesTop && !movesBottom) top = bottom - snappedH;
               else bottom = top + snappedH;
             }
           } else if (obj.type === 'shape_triangle') {
-            const step20 = GRID_STEP * 2;
+            const doubleStep = GRID_STEP * 2;
             if (movesLeft || movesRight) {
-              const snappedW = Math.max(step20, Math.round((right - left) / step20) * step20);
+              const snappedW = Math.max(doubleStep, Math.round((right - left) / doubleStep) * doubleStep);
               if (movesLeft && !movesRight) left = right - snappedW;
               else right = left + snappedW;
             }
@@ -7649,7 +7649,7 @@
               if (movesTop && !movesBottom) top = bottom - snappedH;
               else bottom = top + snappedH;
             }
-          } else if (forceScaleSnap && scaleStep === 5) {
+          } else if (forceScaleSnap) {
             if (movesLeft || movesRight) {
               const snappedW = Math.max(scaleStep, forceSnapToStep(right - left, scaleStep));
               if (movesLeft && !movesRight) left = right - snappedW;
@@ -7719,12 +7719,12 @@
               h = side;
             }
             if (t.type === 'shape_circle') {
-              const step20 = GRID_STEP * 2;
-              w = Math.max(step20, Math.round(w / step20) * step20);
-              h = Math.max(step20, Math.round(h / step20) * step20);
+              const doubleStep = GRID_STEP * 2;
+              w = Math.max(doubleStep, Math.round(w / doubleStep) * doubleStep);
+              h = Math.max(doubleStep, Math.round(h / doubleStep) * doubleStep);
             } else if (t.type === 'shape_triangle') {
-              const step20 = GRID_STEP * 2;
-              w = Math.max(step20, Math.round(w / step20) * step20);
+              const doubleStep = GRID_STEP * 2;
+              w = Math.max(doubleStep, Math.round(w / doubleStep) * doubleStep);
               h = Math.max(GRID_STEP, Math.round(h / GRID_STEP) * GRID_STEP);
             } else {
               w = Math.max(GRID_STEP, Math.round(w / GRID_STEP) * GRID_STEP);
