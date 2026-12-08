@@ -1662,7 +1662,18 @@
           return obj;
         }
 
-        // 長方形、ㄇ字型、L 型、單開門、雙開門、拉門、窗戶、樓梯：確保四邊頂點皆精準落在 10px 格點上
+        if (obj.type === 'door_single') {
+          // 單開門：保留既有的 1px 精調長寬（拖曳長寬時不受網格交點／中點限制），僅將基準角點對齊至 10px 格點
+          const worldW = swapped ? obj.height : obj.width;
+          const worldH = swapped ? obj.width : obj.height;
+          const left = forceSnapGridPoint(obj.x - worldW / 2);
+          const top = forceSnapGridPoint(obj.y - worldH / 2);
+          obj.x = left + worldW / 2;
+          obj.y = top + worldH / 2;
+          return obj;
+        }
+
+        // 長方形、ㄇ字型、L 型、雙開門、拉門、窗戶、樓梯：確保四邊頂點皆精準落在 10px 格點上
         const worldW = swapped ? obj.height : obj.width;
         const worldH = swapped ? obj.width : obj.height;
         const left = forceSnapGridPoint(obj.x - worldW / 2);
@@ -3049,8 +3060,8 @@
         const defaultDims = {
           door_single: { w: 80, h: 80 },
           door_double: { w: 120, h: 60 },
-          door_sliding: { w: 110, h: 20 },
-          window: { w: 100, h: 20 },
+          door_sliding: { w: 110, h: 10 },
+          window: { w: 100, h: 10 },
           stair: { w: 140, h: 80 }
         };
         const dim = defaultDims[symbolType] || { w: 80, h: 60 };
@@ -7536,10 +7547,15 @@
             return;
           }
 
-          // 對側邊界固定錨點縮放（拉哪邊只動哪邊，不影響對側邊）
-          const forceScaleSnap = shouldForceVertexGridSnap(obj.type);
-          const wx = forceScaleSnap ? forceSnapGridPoint(world.x) : snapCoord(world.x);
-          const wy = forceScaleSnap ? forceSnapGridPoint(world.y) : snapCoord(world.y);
+          // 對側邊界固定錨點縮放（拉哪邊只動哪邊，不影響對側邊）；單開門縮放長寬以 1px 精準微調，不受網格交點／中點限制
+          const isSingleDoor1PxResize = obj.type === 'door_single';
+          const forceScaleSnap = !isSingleDoor1PxResize && shouldForceVertexGridSnap(obj.type);
+          const wx = isSingleDoor1PxResize
+            ? Math.round(world.x)
+            : (forceScaleSnap ? forceSnapGridPoint(world.x) : snapCoord(world.x));
+          const wy = isSingleDoor1PxResize
+            ? Math.round(world.y)
+            : (forceScaleSnap ? forceSnapGridPoint(world.y) : snapCoord(world.y));
           const origRad = (orig.rotation || 0) * Math.PI / 180;
           const oCos = Math.cos(origRad);
           const oSin = Math.sin(origRad);
@@ -7564,14 +7580,45 @@
           if (movesBottom) bottom = Math.max(top + minSize, ly);
           if (movesTop) top = Math.min(bottom - minSize, ly);
 
-          // 正方形或底圖拖曳四角未按 Shift 時保持比例（且同樣固定對側邊錨點不動）
+          if (isSingleDoor1PxResize) {
+            if (movesRight) right = left + Math.max(minSize, Math.round(right - left));
+            if (movesLeft) left = right - Math.max(minSize, Math.round(right - left));
+            if (movesBottom) bottom = top + Math.max(minSize, Math.round(bottom - top));
+            if (movesTop) top = bottom - Math.max(minSize, Math.round(bottom - top));
+          }
+
+          // 正方形、圓形、三角形與底圖縮放時嚴格固定對側邊錨點不動，並同步符合網格頂點步進規則
           const isCornerHandle = hType === 'scaleNW' || hType === 'scaleNE' || hType === 'scaleSE' || hType === 'scaleSW';
           if (obj.type === 'shape_square') {
-            const side = Math.max(minSize, Math.max(right - left, bottom - top));
+            const side = Math.max(minSize, forceSnapGridPoint(Math.max(right - left, bottom - top)));
             if (movesLeft && !movesRight) left = right - side;
             else right = left + side;
             if (movesTop && !movesBottom) top = bottom - side;
             else bottom = top + side;
+          } else if (obj.type === 'shape_circle') {
+            const step20 = GRID_STEP * 2;
+            if (movesLeft || movesRight) {
+              const snappedW = Math.max(step20, Math.round((right - left) / step20) * step20);
+              if (movesLeft && !movesRight) left = right - snappedW;
+              else right = left + snappedW;
+            }
+            if (movesTop || movesBottom) {
+              const snappedH = Math.max(step20, Math.round((bottom - top) / step20) * step20);
+              if (movesTop && !movesBottom) top = bottom - snappedH;
+              else bottom = top + snappedH;
+            }
+          } else if (obj.type === 'shape_triangle') {
+            const step20 = GRID_STEP * 2;
+            if (movesLeft || movesRight) {
+              const snappedW = Math.max(step20, Math.round((right - left) / step20) * step20);
+              if (movesLeft && !movesRight) left = right - snappedW;
+              else right = left + snappedW;
+            }
+            if (movesTop || movesBottom) {
+              const snappedH = Math.max(GRID_STEP, Math.round((bottom - top) / GRID_STEP) * GRID_STEP);
+              if (movesTop && !movesBottom) top = bottom - snappedH;
+              else bottom = top + snappedH;
+            }
           } else if (obj.type === 'image' && isCornerHandle && !appState.isShiftDown) {
             const aspect = orig.width / Math.max(1, orig.height);
             const curW = right - left;
@@ -7630,10 +7677,22 @@
               w = side;
               h = side;
             }
+            if (t.type === 'shape_circle') {
+              const step20 = GRID_STEP * 2;
+              w = Math.max(step20, Math.round(w / step20) * step20);
+              h = Math.max(step20, Math.round(h / step20) * step20);
+            } else if (t.type === 'shape_triangle') {
+              const step20 = GRID_STEP * 2;
+              w = Math.max(step20, Math.round(w / step20) * step20);
+              h = Math.max(GRID_STEP, Math.round(h / GRID_STEP) * GRID_STEP);
+            } else {
+              w = Math.max(GRID_STEP, Math.round(w / GRID_STEP) * GRID_STEP);
+              h = Math.max(GRID_STEP, Math.round(h / GRID_STEP) * GRID_STEP);
+            }
             t.x = t.startX + signX * (w / 2);
             t.y = t.startY + signY * (h / 2);
-            t.width = Math.max(GRID_STEP, Math.round(w));
-            t.height = Math.max(GRID_STEP, Math.round(h));
+            t.width = w;
+            t.height = h;
             snapVectorVerticesToGrid(t);
             measureEl.textContent = `寬：${t.width} × 高：${t.height} px`;
           }
