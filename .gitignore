@@ -1,0 +1,16 @@
+# 本機滾動備份檔（僅留存於本機，不納入遠端版本控制）
+FloorPlan_Studio_上一版備份.html
+
+# Office / 簡報編輯暫存檔
+~$*.pptx
+~$*.docx
+~$*.xlsx
+
+# 作業系統與編輯器暫存檔
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak
+.vscode/
+.idea/
