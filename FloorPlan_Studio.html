@@ -662,6 +662,7 @@
       flex-direction: column;
       gap: 4px;
       margin-top: 4px;
+      position: relative;
     }
 
     .layer-item {
@@ -672,8 +673,12 @@
       background: var(--bg-panel-alt);
       border: 1px solid var(--border-color);
       border-radius: var(--radius-sm);
-      cursor: pointer;
+      cursor: grab;
       font-size: 12px;
+      user-select: none;
+      touch-action: none;
+      position: relative;
+      transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
     }
 
     .layer-item:hover {
@@ -683,6 +688,74 @@
     .layer-item.selected {
       background: var(--accent-soft);
       border-color: var(--accent);
+    }
+
+    .layer-item.is-dragging {
+      opacity: 0.35;
+      border-style: dashed;
+      border-color: var(--accent);
+      cursor: grabbing;
+    }
+
+    .layer-item.drop-before::before,
+    .layer-item.drop-after::after {
+      content: '';
+      position: absolute;
+      left: 2px;
+      right: 2px;
+      height: 3px;
+      border-radius: 2px;
+      background: #38bdf8;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.85);
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .layer-item.drop-before::before {
+      top: -4px;
+    }
+
+    .layer-item.drop-after::after {
+      bottom: -4px;
+    }
+
+    .layer-drag-handle {
+      color: var(--text-muted);
+      font-size: 11px;
+      letter-spacing: -1px;
+      line-height: 1;
+      opacity: 0.6;
+      flex-shrink: 0;
+      cursor: grab;
+    }
+
+    .layer-item:hover .layer-drag-handle {
+      opacity: 1;
+      color: #93c5fd;
+    }
+
+    .layer-drag-ghost {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      background: rgba(30, 41, 59, 0.96);
+      border: 1px solid #38bdf8;
+      border-radius: var(--radius-sm);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), 0 0 0 2px rgba(56, 189, 248, 0.25);
+      color: var(--text-main);
+      font-size: 12px;
+      transform: scale(1.02);
+      cursor: grabbing;
+    }
+
+    body.layer-reordering,
+    body.layer-reordering * {
+      cursor: grabbing !important;
+      user-select: none !important;
     }
 
     .layer-badge {
@@ -1237,7 +1310,7 @@
 
         <div class="layers-box">
           <div class="section-title">
-            <span>圖層管理（由上而下渲染順序）</span>
+            <span>圖層管理（長按拖曳排序）</span>
             <span id="layerCountBadge">0 個</span>
           </div>
           <div id="layerList" class="layer-list"></div>
@@ -6651,8 +6724,13 @@
         container.querySelector('#btnMultiDelete').addEventListener('click', deleteSelectedLayer);
       }
 
+      /** @type {{suppressNextClick: boolean}} 圖層拖曳排序狀態管理 */
+      const layerDragState = {
+        suppressNextClick: false
+      };
+
       /**
-       * 渲染右側圖層列表（由陣列最尾端、即視覺最上層開始顯示），支援上下移動、鎖定、顯示隱藏與刪除。
+       * 渲染右側圖層列表（由陣列最尾端、即視覺最上層開始顯示），支援長按拖曳排序、上下微調、鎖定、顯示隱藏與刪除。
        */
       function renderLayerList() {
         const listEl = document.getElementById('layerList');
@@ -6667,9 +6745,18 @@
         listEl.innerHTML = '';
         for (let i = appState.layers.length - 1; i >= 0; i--) {
           const layer = appState.layers[i];
+          const displayIdx = appState.layers.length - 1 - i;
           const item = document.createElement('div');
           const isSelected = appState.selectedIds.includes(layer.id);
           item.className = 'layer-item' + (isSelected ? ' selected' : '');
+          item.dataset.layerIndex = String(i);
+          item.dataset.displayIndex = String(displayIdx);
+          item.title = '點擊選取；長按拖曳可調整圖層上下順序';
+
+          const handle = document.createElement('span');
+          handle.className = 'layer-drag-handle';
+          handle.textContent = '⋮⋮';
+          handle.setAttribute('aria-hidden', 'true');
 
           const badge = document.createElement('span');
           badge.className = 'layer-badge ' + (layer.category === 'raster' ? 'raster' : 'vector');
@@ -6701,8 +6788,13 @@
           });
 
           actions.append(btnUp, btnDown, btnLock, btnVis, btnDel);
-          item.append(badge, nameSpan, actions);
+          item.append(handle, badge, nameSpan, actions);
+          bindLayerItemDragReorder(item, listEl, layer, i, displayIdx);
           item.addEventListener('click', (e) => {
+            if (layerDragState.suppressNextClick) {
+              layerDragState.suppressNextClick = false;
+              return;
+            }
             setActiveTool('select');
             if (e.shiftKey || e.ctrlKey || e.metaKey) {
               const nextIds = appState.selectedIds.includes(layer.id)
@@ -6715,6 +6807,246 @@
           });
           listEl.appendChild(item);
         }
+      }
+
+      /**
+       * 依據拖曳指標垂直位置與列表項目幾何座標，計算最終欲放置的視覺顯示索引與對應的導引線位置。
+       * @param {number} pointerY - 指標視口 Y 座標（clientY）
+       * @param {Array<{displayIdx: number, top: number, height: number}>} itemRects - 圖層項目由上至下的座標清單
+       * @param {number} fromDisplayIdx - 被拖曳圖層原本的視覺顯示索引
+       * @returns {{targetDisplayIdx: number, indicatorDisplayIdx: number, indicatorPos: ('before'|'after')}} 目標顯示索引與導引線配置
+       */
+      function computeLayerDropTarget(pointerY, itemRects, fromDisplayIdx) {
+        const count = itemRects.length;
+        if (count === 0) {
+          return { targetDisplayIdx: 0, indicatorDisplayIdx: 0, indicatorPos: 'before' };
+        }
+        // insertSlot 代表插入在原本陣列第幾個項目之前（0 ~ count）
+        let insertSlot = count;
+        for (let idx = 0; idx < count; idx++) {
+          const midY = itemRects[idx].top + itemRects[idx].height / 2;
+          if (pointerY < midY) {
+            insertSlot = idx;
+            break;
+          }
+        }
+        // 移出原本項目後，目標位置換算為最終顯示索引（0 ~ count - 1）
+        const rawTarget = insertSlot > fromDisplayIdx ? insertSlot - 1 : insertSlot;
+        const targetDisplayIdx = clamp(rawTarget, 0, count - 1);
+        const indicatorDisplayIdx = insertSlot < count ? insertSlot : count - 1;
+        const indicatorPos = insertSlot < count ? 'before' : 'after';
+        return { targetDisplayIdx, indicatorDisplayIdx, indicatorPos };
+      }
+
+      /**
+       * 為圖層列表項目綁定長按直接拖曳改變上下順序的指標互動事件。
+       * @param {HTMLElement} item - 圖層項目 DOM 元素
+       * @param {HTMLElement} listEl - 圖層列表容器元素
+       * @param {Object} layer - 對應的圖層資料物件
+       * @param {number} fromIndex - 該圖層於 appState.layers 中的索引
+       * @param {number} fromDisplayIdx - 該圖層於列表由上而下的顯示索引
+       */
+      function bindLayerItemDragReorder(item, listEl, layer, fromIndex, fromDisplayIdx) {
+        item.addEventListener('pointerdown', (downEvt) => {
+          if (downEvt.button !== 0 && downEvt.pointerType === 'mouse') return;
+          if (downEvt.target && downEvt.target.closest('.layer-actions')) return;
+          if (appState.layers.length <= 1) return;
+
+          const pointerId = downEvt.pointerId;
+          const startX = downEvt.clientX;
+          const startY = downEvt.clientY;
+          let lastClientY = startY;
+          let isDragging = false;
+          let ghostEl = null;
+          let offsetY = 0;
+          let ghostLeft = 0;
+          let ghostWidth = 0;
+          let currentTargetDisplayIdx = fromDisplayIdx;
+          let scrollRafId = null;
+
+          /**
+           * 清除列表內所有拖曳插入導引線樣式。
+           */
+          const clearDropIndicators = () => {
+            listEl.querySelectorAll('.layer-item.drop-before, .layer-item.drop-after').forEach((el) => {
+              el.classList.remove('drop-before', 'drop-after');
+            });
+          };
+
+          /**
+           * 更新浮動卡片位置與目標插入導引線。
+           * @param {number} clientY - 目前指標視口 Y 座標
+           */
+          const updateDragVisuals = (clientY) => {
+            lastClientY = clientY;
+            if (ghostEl) {
+              ghostEl.style.top = `${clientY - offsetY}px`;
+            }
+            const itemNodes = Array.from(listEl.querySelectorAll('.layer-item'));
+            const rects = itemNodes.map((node, idx) => {
+              const r = node.getBoundingClientRect();
+              return { displayIdx: idx, top: r.top, height: r.height };
+            });
+            const dropInfo = computeLayerDropTarget(clientY, rects, fromDisplayIdx);
+            currentTargetDisplayIdx = dropInfo.targetDisplayIdx;
+
+            clearDropIndicators();
+            if (currentTargetDisplayIdx !== fromDisplayIdx) {
+              const targetNode = itemNodes[dropInfo.indicatorDisplayIdx];
+              if (targetNode) {
+                targetNode.classList.add(dropInfo.indicatorPos === 'before' ? 'drop-before' : 'drop-after');
+              }
+            }
+          };
+
+          /**
+           * 當拖曳靠近列表上下邊緣時，持續平滑捲動圖層列表。
+           */
+          const autoScrollStep = () => {
+            if (!isDragging) {
+              scrollRafId = null;
+              return;
+            }
+            const listRect = listEl.getBoundingClientRect();
+            const edgeThreshold = 28;
+            let scrollDelta = 0;
+            if (lastClientY < listRect.top + edgeThreshold) {
+              scrollDelta = -Math.ceil((listRect.top + edgeThreshold - lastClientY) / 4);
+            } else if (lastClientY > listRect.bottom - edgeThreshold) {
+              scrollDelta = Math.ceil((lastClientY - (listRect.bottom - edgeThreshold)) / 4);
+            }
+            if (scrollDelta !== 0) {
+              listEl.scrollTop += scrollDelta;
+              updateDragVisuals(lastClientY);
+            }
+            scrollRafId = requestAnimationFrame(autoScrollStep);
+          };
+
+          /**
+           * 啟動拖曳排序模式並建立跟隨指標的浮動圖層預覽卡片。
+           */
+          const beginDrag = () => {
+            if (isDragging) return;
+            isDragging = true;
+            const rect = item.getBoundingClientRect();
+            offsetY = clamp(lastClientY - rect.top, 8, Math.max(8, rect.height - 8));
+            ghostLeft = rect.left;
+            ghostWidth = rect.width;
+
+            ghostEl = document.createElement('div');
+            ghostEl.className = 'layer-drag-ghost';
+            ghostEl.style.left = `${ghostLeft}px`;
+            ghostEl.style.top = `${lastClientY - offsetY}px`;
+            ghostEl.style.width = `${ghostWidth}px`;
+
+            const gHandle = document.createElement('span');
+            gHandle.className = 'layer-drag-handle';
+            gHandle.textContent = '⋮⋮';
+            const gBadge = document.createElement('span');
+            gBadge.className = 'layer-badge ' + (layer.category === 'raster' ? 'raster' : 'vector');
+            gBadge.textContent = layer.category === 'raster' ? '底圖' : '向量';
+            const gName = document.createElement('span');
+            gName.className = 'layer-name';
+            gName.textContent = layer.name || layer.type;
+            ghostEl.append(gHandle, gBadge, gName);
+            document.body.appendChild(ghostEl);
+
+            item.classList.add('is-dragging');
+            document.body.classList.add('layer-reordering');
+            updateDragVisuals(lastClientY);
+            scrollRafId = requestAnimationFrame(autoScrollStep);
+          };
+
+          const holdTimer = setTimeout(() => {
+            beginDrag();
+          }, 180);
+
+          /**
+           * 結束或取消拖曳，清理所有暫存節點與全域監聽事件。
+           * @param {boolean} commitReorder - true 套用排序結果，false 取消還原
+           */
+          const finishDrag = (commitReorder) => {
+            clearTimeout(holdTimer);
+            if (scrollRafId !== null) {
+              cancelAnimationFrame(scrollRafId);
+              scrollRafId = null;
+            }
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('pointerup', onPointerUp);
+            window.removeEventListener('pointercancel', onPointerCancel);
+            window.removeEventListener('keydown', onKeyDown);
+
+            if (!isDragging) return;
+            isDragging = false;
+            layerDragState.suppressNextClick = true;
+            setTimeout(() => { layerDragState.suppressNextClick = false; }, 60);
+
+            if (ghostEl) {
+              ghostEl.remove();
+              ghostEl = null;
+            }
+            item.classList.remove('is-dragging');
+            document.body.classList.remove('layer-reordering');
+            clearDropIndicators();
+
+            if (commitReorder && currentTargetDisplayIdx !== fromDisplayIdx) {
+              const toIndex = appState.layers.length - 1 - currentTargetDisplayIdx;
+              reorderLayerByIndex(fromIndex, toIndex);
+            }
+          };
+
+          /**
+           * 處理拖曳期間的指標移動事件。
+           * @param {PointerEvent} moveEvt - 指標移動事件
+           */
+          const onPointerMove = (moveEvt) => {
+            if (moveEvt.pointerId !== pointerId) return;
+            lastClientY = moveEvt.clientY;
+            if (!isDragging) {
+              const movedDist = Math.hypot(moveEvt.clientX - startX, moveEvt.clientY - startY);
+              if (movedDist >= 6) {
+                clearTimeout(holdTimer);
+                beginDrag();
+              }
+              return;
+            }
+            moveEvt.preventDefault();
+            updateDragVisuals(moveEvt.clientY);
+          };
+
+          /**
+           * 處理指標放開事件以提交新順序。
+           * @param {PointerEvent} upEvt - 指標放開事件
+           */
+          const onPointerUp = (upEvt) => {
+            if (upEvt.pointerId !== pointerId) return;
+            finishDrag(true);
+          };
+
+          /**
+           * 處理指標中斷事件以取消排序。
+           * @param {PointerEvent} cancelEvt - 指標中斷事件
+           */
+          const onPointerCancel = (cancelEvt) => {
+            if (cancelEvt.pointerId !== pointerId) return;
+            finishDrag(false);
+          };
+
+          /**
+           * 處理 Esc 鍵取消正在進行中的拖曳排序。
+           * @param {KeyboardEvent} keyEvt - 鍵盤事件
+           */
+          const onKeyDown = (keyEvt) => {
+            if (keyEvt.key === 'Escape' && isDragging) {
+              finishDrag(false);
+            }
+          };
+
+          window.addEventListener('pointermove', onPointerMove, { passive: false });
+          window.addEventListener('pointerup', onPointerUp);
+          window.addEventListener('pointercancel', onPointerCancel);
+          window.addEventListener('keydown', onKeyDown);
+        });
       }
 
       /**
@@ -6738,18 +7070,30 @@
       }
 
       /**
+       * 將圖層從指定索引直接移動至目標索引位置，並同步更新復原歷史、列表與畫布渲染順序。
+       * @param {number} fromIndex - 原始圖層索引（於 appState.layers）
+       * @param {number} toIndex - 目標圖層索引（於 appState.layers）
+       * @returns {boolean} 是否成功移動圖層順序
+       */
+      function reorderLayerByIndex(fromIndex, toIndex) {
+        if (fromIndex < 0 || fromIndex >= appState.layers.length) return false;
+        if (toIndex < 0 || toIndex >= appState.layers.length) return false;
+        if (fromIndex === toIndex) return false;
+        const [moved] = appState.layers.splice(fromIndex, 1);
+        appState.layers.splice(toIndex, 0, moved);
+        pushHistory();
+        renderLayerList();
+        requestRender();
+        return true;
+      }
+
+      /**
        * 調整圖層順序（delta = +1 上移一層，-1 下移一層）。
        * @param {number} index - 目前索引
        * @param {number} delta - 位移量
        */
       function moveLayerOrder(index, delta) {
-        const target = index + delta;
-        if (target < 0 || target >= appState.layers.length) return;
-        const [moved] = appState.layers.splice(index, 1);
-        appState.layers.splice(target, 0, moved);
-        pushHistory();
-        renderLayerList();
-        requestRender();
+        reorderLayerByIndex(index, index + delta);
       }
 
       /**
