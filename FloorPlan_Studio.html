@@ -360,9 +360,9 @@
     .door-mini-btn {
       display: flex;
       align-items: center;
-      gap: 6px;
-      height: 56px;
-      padding: 4px 7px;
+      gap: 7px;
+      height: 44px;
+      padding: 4px 8px;
       font-size: 13px;
       font-weight: 600;
       text-align: left;
@@ -382,14 +382,16 @@
     .door-btn-text {
       display: flex;
       flex-direction: column;
+      justify-content: center;
       line-height: 1.2;
       min-width: 0;
     }
 
     .door-btn-sub {
-      font-size: 11px;
-      font-weight: 500;
+      font-size: 13px;
+      font-weight: 600;
       color: #fdba74;
+      white-space: nowrap;
     }
 
     .room-tag-grid {
@@ -1108,37 +1110,37 @@
         <div>
           <div class="section-title"><span>單開門（橘虛線＝開口處）</span></div>
           <div class="door-8-grid" style="margin-bottom: 8px;">
-            <button class="door-mini-btn" data-symbol="door_single" data-rot="0" data-flipx="1" title="單開門 0°（開口在下方、門軸在左側，點擊或拖曳至畫布）">
-              <svg viewBox="0 0 28 24"><g transform="translate(14,12) rotate(0) scale(1,1) translate(-14,-12)"><path d="M 6 19 L 6 5 A 14 14 0 0 1 20 19 Z" fill="rgba(96,165,250,0.22)" stroke="none"/><line x1="6" y1="19" x2="20" y2="19" stroke="#f97316" stroke-width="1.8" stroke-dasharray="2.5,2"/><rect x="4" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><rect x="19" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><line x1="6" y1="19" x2="6" y2="4" stroke="#93c5fd" stroke-width="2.8" stroke-linecap="round"/><path d="M 6 5 A 14 14 0 0 1 20 19" stroke="#e2e8f0" stroke-width="1.3" stroke-dasharray="2.2,2"/><circle cx="6" cy="19" r="2.2" fill="#f97316" stroke="none"/></g></svg>
-              <span class="door-btn-text"><span>0°</span><span class="door-btn-sub">下口·左扇</span></span>
-            </button>
-            <button class="door-mini-btn" data-symbol="door_single" data-rot="0" data-flipx="-1" title="單開門 0° 水平翻轉（開口在下方、門軸在右側，點擊或拖曳至畫布）">
-              <svg viewBox="0 0 28 24"><g transform="translate(14,12) rotate(0) scale(-1,1) translate(-14,-12)"><path d="M 6 19 L 6 5 A 14 14 0 0 1 20 19 Z" fill="rgba(96,165,250,0.22)" stroke="none"/><line x1="6" y1="19" x2="20" y2="19" stroke="#f97316" stroke-width="1.8" stroke-dasharray="2.5,2"/><rect x="4" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><rect x="19" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><line x1="6" y1="19" x2="6" y2="4" stroke="#93c5fd" stroke-width="2.8" stroke-linecap="round"/><path d="M 6 5 A 14 14 0 0 1 20 19" stroke="#e2e8f0" stroke-width="1.3" stroke-dasharray="2.2,2"/><circle cx="6" cy="19" r="2.2" fill="#f97316" stroke="none"/></g></svg>
-              <span class="door-btn-text"><span>0° 翻轉</span><span class="door-btn-sub">下口·右扇</span></span>
-            </button>
-            <button class="door-mini-btn" data-symbol="door_single" data-rot="90" data-flipx="1" title="單開門 90°（開口在左側、門軸在上方，點擊或拖曳至畫布）">
-              <svg viewBox="0 0 28 24"><g transform="translate(14,12) rotate(90) scale(1,1) translate(-14,-12)"><path d="M 6 19 L 6 5 A 14 14 0 0 1 20 19 Z" fill="rgba(96,165,250,0.22)" stroke="none"/><line x1="6" y1="19" x2="20" y2="19" stroke="#f97316" stroke-width="1.8" stroke-dasharray="2.5,2"/><rect x="4" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><rect x="19" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><line x1="6" y1="19" x2="6" y2="4" stroke="#93c5fd" stroke-width="2.8" stroke-linecap="round"/><path d="M 6 5 A 14 14 0 0 1 20 19" stroke="#e2e8f0" stroke-width="1.3" stroke-dasharray="2.2,2"/><circle cx="6" cy="19" r="2.2" fill="#f97316" stroke="none"/></g></svg>
-              <span class="door-btn-text"><span>90°</span><span class="door-btn-sub">左口·上扇</span></span>
-            </button>
-            <button class="door-mini-btn" data-symbol="door_single" data-rot="90" data-flipx="-1" title="單開門 90° 水平翻轉（開口在左側、門軸在下方，點擊或拖曳至畫布）">
-              <svg viewBox="0 0 28 24"><g transform="translate(14,12) rotate(90) scale(-1,1) translate(-14,-12)"><path d="M 6 19 L 6 5 A 14 14 0 0 1 20 19 Z" fill="rgba(96,165,250,0.22)" stroke="none"/><line x1="6" y1="19" x2="20" y2="19" stroke="#f97316" stroke-width="1.8" stroke-dasharray="2.5,2"/><rect x="4" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><rect x="19" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><line x1="6" y1="19" x2="6" y2="4" stroke="#93c5fd" stroke-width="2.8" stroke-linecap="round"/><path d="M 6 5 A 14 14 0 0 1 20 19" stroke="#e2e8f0" stroke-width="1.3" stroke-dasharray="2.2,2"/><circle cx="6" cy="19" r="2.2" fill="#f97316" stroke="none"/></g></svg>
-              <span class="door-btn-text"><span>90° 翻轉</span><span class="door-btn-sub">左口·下扇</span></span>
-            </button>
-            <button class="door-mini-btn" data-symbol="door_single" data-rot="180" data-flipx="1" title="單開門 180°（開口在上方、門軸在右側，點擊或拖曳至畫布）">
-              <svg viewBox="0 0 28 24"><g transform="translate(14,12) rotate(180) scale(1,1) translate(-14,-12)"><path d="M 6 19 L 6 5 A 14 14 0 0 1 20 19 Z" fill="rgba(96,165,250,0.22)" stroke="none"/><line x1="6" y1="19" x2="20" y2="19" stroke="#f97316" stroke-width="1.8" stroke-dasharray="2.5,2"/><rect x="4" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><rect x="19" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><line x1="6" y1="19" x2="6" y2="4" stroke="#93c5fd" stroke-width="2.8" stroke-linecap="round"/><path d="M 6 5 A 14 14 0 0 1 20 19" stroke="#e2e8f0" stroke-width="1.3" stroke-dasharray="2.2,2"/><circle cx="6" cy="19" r="2.2" fill="#f97316" stroke="none"/></g></svg>
-              <span class="door-btn-text"><span>180°</span><span class="door-btn-sub">上口·右扇</span></span>
-            </button>
-            <button class="door-mini-btn" data-symbol="door_single" data-rot="180" data-flipx="-1" title="單開門 180° 水平翻轉（開口在上方、門軸在左側，點擊或拖曳至畫布）">
+            <button class="door-mini-btn" data-symbol="door_single" data-rot="180" data-flipx="-1" title="單開門 上口·左扇（開口在上方、門軸在左側，點擊或拖曳至畫布）">
               <svg viewBox="0 0 28 24"><g transform="translate(14,12) rotate(180) scale(-1,1) translate(-14,-12)"><path d="M 6 19 L 6 5 A 14 14 0 0 1 20 19 Z" fill="rgba(96,165,250,0.22)" stroke="none"/><line x1="6" y1="19" x2="20" y2="19" stroke="#f97316" stroke-width="1.8" stroke-dasharray="2.5,2"/><rect x="4" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><rect x="19" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><line x1="6" y1="19" x2="6" y2="4" stroke="#93c5fd" stroke-width="2.8" stroke-linecap="round"/><path d="M 6 5 A 14 14 0 0 1 20 19" stroke="#e2e8f0" stroke-width="1.3" stroke-dasharray="2.2,2"/><circle cx="6" cy="19" r="2.2" fill="#f97316" stroke="none"/></g></svg>
-              <span class="door-btn-text"><span>180° 翻轉</span><span class="door-btn-sub">上口·左扇</span></span>
+              <span class="door-btn-text"><span class="door-btn-sub">上口·左扇</span></span>
             </button>
-            <button class="door-mini-btn" data-symbol="door_single" data-rot="270" data-flipx="1" title="單開門 270°（開口在右側、門軸在下方，點擊或拖曳至畫布）">
-              <svg viewBox="0 0 28 24"><g transform="translate(14,12) rotate(270) scale(1,1) translate(-14,-12)"><path d="M 6 19 L 6 5 A 14 14 0 0 1 20 19 Z" fill="rgba(96,165,250,0.22)" stroke="none"/><line x1="6" y1="19" x2="20" y2="19" stroke="#f97316" stroke-width="1.8" stroke-dasharray="2.5,2"/><rect x="4" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><rect x="19" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><line x1="6" y1="19" x2="6" y2="4" stroke="#93c5fd" stroke-width="2.8" stroke-linecap="round"/><path d="M 6 5 A 14 14 0 0 1 20 19" stroke="#e2e8f0" stroke-width="1.3" stroke-dasharray="2.2,2"/><circle cx="6" cy="19" r="2.2" fill="#f97316" stroke="none"/></g></svg>
-              <span class="door-btn-text"><span>270°</span><span class="door-btn-sub">右口·下扇</span></span>
+            <button class="door-mini-btn" data-symbol="door_single" data-rot="180" data-flipx="1" title="單開門 上口·右扇（開口在上方、門軸在右側，點擊或拖曳至畫布）">
+              <svg viewBox="0 0 28 24"><g transform="translate(14,12) rotate(180) scale(1,1) translate(-14,-12)"><path d="M 6 19 L 6 5 A 14 14 0 0 1 20 19 Z" fill="rgba(96,165,250,0.22)" stroke="none"/><line x1="6" y1="19" x2="20" y2="19" stroke="#f97316" stroke-width="1.8" stroke-dasharray="2.5,2"/><rect x="4" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><rect x="19" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><line x1="6" y1="19" x2="6" y2="4" stroke="#93c5fd" stroke-width="2.8" stroke-linecap="round"/><path d="M 6 5 A 14 14 0 0 1 20 19" stroke="#e2e8f0" stroke-width="1.3" stroke-dasharray="2.2,2"/><circle cx="6" cy="19" r="2.2" fill="#f97316" stroke="none"/></g></svg>
+              <span class="door-btn-text"><span class="door-btn-sub">上口·右扇</span></span>
             </button>
-            <button class="door-mini-btn" data-symbol="door_single" data-rot="270" data-flipx="-1" title="單開門 270° 水平翻轉（開口在右側、門軸在上方，點擊或拖曳至畫布）">
+            <button class="door-mini-btn" data-symbol="door_single" data-rot="0" data-flipx="1" title="單開門 下口·左扇（開口在下方、門軸在左側，點擊或拖曳至畫布）">
+              <svg viewBox="0 0 28 24"><g transform="translate(14,12) rotate(0) scale(1,1) translate(-14,-12)"><path d="M 6 19 L 6 5 A 14 14 0 0 1 20 19 Z" fill="rgba(96,165,250,0.22)" stroke="none"/><line x1="6" y1="19" x2="20" y2="19" stroke="#f97316" stroke-width="1.8" stroke-dasharray="2.5,2"/><rect x="4" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><rect x="19" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><line x1="6" y1="19" x2="6" y2="4" stroke="#93c5fd" stroke-width="2.8" stroke-linecap="round"/><path d="M 6 5 A 14 14 0 0 1 20 19" stroke="#e2e8f0" stroke-width="1.3" stroke-dasharray="2.2,2"/><circle cx="6" cy="19" r="2.2" fill="#f97316" stroke="none"/></g></svg>
+              <span class="door-btn-text"><span class="door-btn-sub">下口·左扇</span></span>
+            </button>
+            <button class="door-mini-btn" data-symbol="door_single" data-rot="0" data-flipx="-1" title="單開門 下口·右扇（開口在下方、門軸在右側，點擊或拖曳至畫布）">
+              <svg viewBox="0 0 28 24"><g transform="translate(14,12) rotate(0) scale(-1,1) translate(-14,-12)"><path d="M 6 19 L 6 5 A 14 14 0 0 1 20 19 Z" fill="rgba(96,165,250,0.22)" stroke="none"/><line x1="6" y1="19" x2="20" y2="19" stroke="#f97316" stroke-width="1.8" stroke-dasharray="2.5,2"/><rect x="4" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><rect x="19" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><line x1="6" y1="19" x2="6" y2="4" stroke="#93c5fd" stroke-width="2.8" stroke-linecap="round"/><path d="M 6 5 A 14 14 0 0 1 20 19" stroke="#e2e8f0" stroke-width="1.3" stroke-dasharray="2.2,2"/><circle cx="6" cy="19" r="2.2" fill="#f97316" stroke="none"/></g></svg>
+              <span class="door-btn-text"><span class="door-btn-sub">下口·右扇</span></span>
+            </button>
+            <button class="door-mini-btn" data-symbol="door_single" data-rot="90" data-flipx="1" title="單開門 左口·上扇（開口在左側、門軸在上方，點擊或拖曳至畫布）">
+              <svg viewBox="0 0 28 24"><g transform="translate(14,12) rotate(90) scale(1,1) translate(-14,-12)"><path d="M 6 19 L 6 5 A 14 14 0 0 1 20 19 Z" fill="rgba(96,165,250,0.22)" stroke="none"/><line x1="6" y1="19" x2="20" y2="19" stroke="#f97316" stroke-width="1.8" stroke-dasharray="2.5,2"/><rect x="4" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><rect x="19" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><line x1="6" y1="19" x2="6" y2="4" stroke="#93c5fd" stroke-width="2.8" stroke-linecap="round"/><path d="M 6 5 A 14 14 0 0 1 20 19" stroke="#e2e8f0" stroke-width="1.3" stroke-dasharray="2.2,2"/><circle cx="6" cy="19" r="2.2" fill="#f97316" stroke="none"/></g></svg>
+              <span class="door-btn-text"><span class="door-btn-sub">左口·上扇</span></span>
+            </button>
+            <button class="door-mini-btn" data-symbol="door_single" data-rot="90" data-flipx="-1" title="單開門 左口·下扇（開口在左側、門軸在下方，點擊或拖曳至畫布）">
+              <svg viewBox="0 0 28 24"><g transform="translate(14,12) rotate(90) scale(-1,1) translate(-14,-12)"><path d="M 6 19 L 6 5 A 14 14 0 0 1 20 19 Z" fill="rgba(96,165,250,0.22)" stroke="none"/><line x1="6" y1="19" x2="20" y2="19" stroke="#f97316" stroke-width="1.8" stroke-dasharray="2.5,2"/><rect x="4" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><rect x="19" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><line x1="6" y1="19" x2="6" y2="4" stroke="#93c5fd" stroke-width="2.8" stroke-linecap="round"/><path d="M 6 5 A 14 14 0 0 1 20 19" stroke="#e2e8f0" stroke-width="1.3" stroke-dasharray="2.2,2"/><circle cx="6" cy="19" r="2.2" fill="#f97316" stroke="none"/></g></svg>
+              <span class="door-btn-text"><span class="door-btn-sub">左口·下扇</span></span>
+            </button>
+            <button class="door-mini-btn" data-symbol="door_single" data-rot="270" data-flipx="-1" title="單開門 右口·上扇（開口在右側、門軸在上方，點擊或拖曳至畫布）">
               <svg viewBox="0 0 28 24"><g transform="translate(14,12) rotate(270) scale(-1,1) translate(-14,-12)"><path d="M 6 19 L 6 5 A 14 14 0 0 1 20 19 Z" fill="rgba(96,165,250,0.22)" stroke="none"/><line x1="6" y1="19" x2="20" y2="19" stroke="#f97316" stroke-width="1.8" stroke-dasharray="2.5,2"/><rect x="4" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><rect x="19" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><line x1="6" y1="19" x2="6" y2="4" stroke="#93c5fd" stroke-width="2.8" stroke-linecap="round"/><path d="M 6 5 A 14 14 0 0 1 20 19" stroke="#e2e8f0" stroke-width="1.3" stroke-dasharray="2.2,2"/><circle cx="6" cy="19" r="2.2" fill="#f97316" stroke="none"/></g></svg>
-              <span class="door-btn-text"><span>270° 翻轉</span><span class="door-btn-sub">右口·上扇</span></span>
+              <span class="door-btn-text"><span class="door-btn-sub">右口·上扇</span></span>
+            </button>
+            <button class="door-mini-btn" data-symbol="door_single" data-rot="270" data-flipx="1" title="單開門 右口·下扇（開口在右側、門軸在下方，點擊或拖曳至畫布）">
+              <svg viewBox="0 0 28 24"><g transform="translate(14,12) rotate(270) scale(1,1) translate(-14,-12)"><path d="M 6 19 L 6 5 A 14 14 0 0 1 20 19 Z" fill="rgba(96,165,250,0.22)" stroke="none"/><line x1="6" y1="19" x2="20" y2="19" stroke="#f97316" stroke-width="1.8" stroke-dasharray="2.5,2"/><rect x="4" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><rect x="19" y="17.5" width="3" height="3" fill="#f97316" stroke="none"/><line x1="6" y1="19" x2="6" y2="4" stroke="#93c5fd" stroke-width="2.8" stroke-linecap="round"/><path d="M 6 5 A 14 14 0 0 1 20 19" stroke="#e2e8f0" stroke-width="1.3" stroke-dasharray="2.2,2"/><circle cx="6" cy="19" r="2.2" fill="#f97316" stroke="none"/></g></svg>
+              <span class="door-btn-text"><span class="door-btn-sub">右口·下扇</span></span>
             </button>
           </div>
           <div class="section-title"><span>其他門窗與建築符號</span></div>
@@ -3064,6 +3066,22 @@
       }
 
       /**
+       * 依據單開門的初始旋轉角度與水平翻轉旗標，回傳直覺的開口與門扇方位名稱。
+       * @param {number} [initRotation=0] - 初始旋轉角度（0 / 90 / 180 / 270）
+       * @param {number} [initFlipX=1] - 初始水平翻轉係數（1 或 -1）
+       * @returns {string} 單開門方位名稱（例如「上口·左扇」）
+       */
+      function getSingleDoorOrientationLabel(initRotation = 0, initFlipX = 1) {
+        const rot = Math.round(normalizeDeg(initRotation));
+        const flipped = initFlipX < 0;
+        if (rot === 180) return flipped ? '上口·左扇' : '上口·右扇';
+        if (rot === 0) return flipped ? '下口·右扇' : '下口·左扇';
+        if (rot === 90) return flipped ? '左口·下扇' : '左口·上扇';
+        if (rot === 270) return flipped ? '右口·上扇' : '右口·下扇';
+        return '';
+      }
+
+      /**
        * 建立並插入建築符號物件（單開門、雙開門、拉門、窗戶、樓梯）至畫布指定世界座標或視口中心。
        * @param {string} symbolType - 符號類型代碼
        * @param {number} [initRotation=0] - 初始旋轉角度（度）
@@ -3087,9 +3105,10 @@
           stair: { w: 140, h: 80 }
         };
         const dim = defaultDims[symbolType] || { w: 80, h: 60 };
-        const suffix = symbolType === 'door_single'
-          ? ` ${initRotation}°${initFlipX < 0 ? ' 翻轉' : ''}`
+        const doorLabel = symbolType === 'door_single'
+          ? getSingleDoorOrientationLabel(initRotation, initFlipX)
           : '';
+        const suffix = doorLabel ? ` ${doorLabel}` : '';
         const snapStep = getObjectGridSnapStep(symbolType);
         const obj = {
           id: generateLayerId(),
