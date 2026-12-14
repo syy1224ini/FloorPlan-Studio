@@ -1106,7 +1106,7 @@
             <button class="tool-btn active" data-tool="select" title="選取、拖曳移動、調整端點與旋轉 (快速鍵 V)">
               <span class="ico">🖱️</span><span>選取 / 移動 (V)</span>
             </button>
-            <button class="tool-btn" data-tool="line" title="繪製自由斜度單線段 / 牆線，按住 Shift 鎖定正交或 45° (快速鍵 L)">
+            <button class="tool-btn" data-tool="line" title="繪製自由斜度單線段 / 牆線，按住 Ctrl 鎖定正交或 45° (快速鍵 L)">
               <span class="ico">📏</span><span>牆線 / 線段 (L)</span>
             </button>
             <button class="tool-btn" data-tool="line_vertical" title="直接繪製垂直線（拖曳或單擊放置垂直線）">
@@ -1294,7 +1294,7 @@
             <span id="hudMeasure"></span>
           </div>
           <div class="hud-pill hud-hint-pill">
-            <span>提示：<strong>滾輪</strong>縮放 ｜ <strong>空白鍵+拖曳</strong>平移 ｜ <strong>Shift</strong>正交/45°鎖定 ｜ <strong>雙擊文字</strong>編輯</span>
+            <span>提示：<strong>滾輪</strong>縮放 ｜ <strong>空白鍵+拖曳</strong>平移 ｜ <strong>Ctrl</strong>正交/45°鎖定與多選 ｜ <strong>雙擊文字</strong>編輯</span>
           </div>
         </div>
       </section>
@@ -1475,7 +1475,7 @@
         panX: 0,
         panY: 0,
         isSpaceDown: false,
-        isShiftDown: false,
+        isCtrlDown: false,
         clipboard: null,
         history: [],
         historyIndex: -1,
@@ -1795,7 +1795,7 @@
       }
 
       /**
-       * 當按住 Shift 鍵時，將終點座標約束為相對於起點的水平、垂直或 45 度方向。
+       * 當按住 Ctrl 鍵時，將終點座標約束為相對於起點的水平、垂直或 45 度方向。
        * @param {number} x1 - 起點 X 座標
        * @param {number} y1 - 起點 Y 座標
        * @param {number} x2 - 目前終點 X 座標
@@ -1805,7 +1805,7 @@
        */
       function applyOrthoSnap(x1, y1, x2, y2, forceGrid = false) {
         const snapFn = forceGrid ? forceSnapGridPoint : snapCoord;
-        if (!appState.isShiftDown) {
+        if (!appState.isCtrlDown) {
           return { x: snapFn(x2), y: snapFn(y2) };
         }
         const dx = x2 - x1;
@@ -6796,7 +6796,7 @@
               return;
             }
             setActiveTool('select');
-            if (e.shiftKey || e.ctrlKey || e.metaKey) {
+            if (e.ctrlKey || e.metaKey) {
               const nextIds = appState.selectedIds.includes(layer.id)
                 ? appState.selectedIds.filter((id) => id !== layer.id)
                 : [...appState.selectedIds, layer.id];
@@ -7493,6 +7493,7 @@
        * @param {MouseEvent} evt - 滑鼠事件
        */
       function handleMainCanvasMouseDown(evt) {
+        appState.isCtrlDown = Boolean(evt.ctrlKey || evt.metaKey);
         closeInlineTextEditor(true);
 
         // 中鍵或按住空白鍵左鍵：畫布平移
@@ -7543,7 +7544,7 @@
             }
 
             // 在複數選取群組框範圍內任意位置（包含中間空白處）直接拖曳即可整組移動
-            if (!appState.isShiftDown) {
+            if (!appState.isCtrlDown) {
               const gb = getMultiSelectionBounds(visibleSelected);
               const pad = 8 / appState.zoom;
               const moveTargets = visibleSelected.filter((l) => !l.locked);
@@ -7559,7 +7560,7 @@
             }
           }
 
-          if (!appState.isShiftDown && !evt.altKey) {
+          if (!appState.isCtrlDown && !evt.altKey) {
             for (let i = appState.layers.length - 1; i >= 0; i--) {
               const l = appState.layers[i];
               if (!l.visible || l.locked || l.type !== 'curve_line') continue;
@@ -7581,7 +7582,7 @@
           const hit = hitTestLayers(world.x, world.y);
           if (hit && !hit.locked) {
             // 可拉彎橫線：點擊端點進入端點調整；平直狀態點擊線上任意非端點處立即拉伸成曲線；已拉彎時拖曳線身可整條搬移
-            if (hit.type === 'curve_line' && !appState.isShiftDown && !evt.altKey) {
+            if (hit.type === 'curve_line' && !appState.isCtrlDown && !evt.altKey) {
               const endTol = 12 / appState.zoom;
               const nearP1 = dist2D(world.x, world.y, hit.x1, hit.y1) <= endTol;
               const nearP2 = dist2D(world.x, world.y, hit.x2, hit.y2) <= endTol;
@@ -7626,7 +7627,7 @@
               }
             }
 
-            if (appState.isShiftDown) {
+            if (appState.isCtrlDown) {
               const nextIds = appState.selectedIds.includes(hit.id)
                 ? appState.selectedIds.filter((id) => id !== hit.id)
                 : [...appState.selectedIds, hit.id];
@@ -7651,7 +7652,7 @@
           }
 
           // 點擊空白處或已鎖定底圖上方，啟動滑鼠拖曳框選（Marquee Selection）
-          if (!appState.isShiftDown) {
+          if (!appState.isCtrlDown) {
             selectLayer(null);
           }
           canvasInteract.mode = 'marqueeSelect';
@@ -7721,6 +7722,7 @@
        * @param {MouseEvent} evt - 滑鼠事件
        */
       function handleMainCanvasMouseMove(evt) {
+        appState.isCtrlDown = Boolean(evt.ctrlKey || evt.metaKey);
         const world = screenToWorld(evt.clientX, evt.clientY);
         canvasInteract.mouseWorldX = world.x;
         canvasInteract.mouseWorldY = world.y;
@@ -7754,7 +7756,7 @@
           const cy = canvasInteract.groupCenterY;
           const curAngle = Math.atan2(world.y - cy, world.x - cx) * 180 / Math.PI;
           let deltaDeg = curAngle - canvasInteract.startGroupAngle;
-          if (appState.isShiftDown) {
+          if (appState.isCtrlDown) {
             deltaDeg = Math.round(deltaDeg / 15) * 15;
           }
           const snaps = canvasInteract.multiSnapshots || [];
@@ -7780,7 +7782,7 @@
           let dy = hasGridSnappedVector
             ? forceSnapToStep(world.y - canvasInteract.startWorldY, groupStep)
             : snapCoord(world.y - canvasInteract.startWorldY);
-          if (appState.isShiftDown) {
+          if (appState.isCtrlDown) {
             if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
             else dx = 0;
           }
@@ -7804,7 +7806,7 @@
 
           let dx = world.x - canvasInteract.startWorldX;
           let dy = world.y - canvasInteract.startWorldY;
-          if (appState.isShiftDown) {
+          if (appState.isCtrlDown) {
             if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
             else dx = 0;
           }
@@ -7893,7 +7895,7 @@
             if (!canvasInteract.hasDraggedHandle) return;
             const deltaDeg = Math.atan2(world.y - obj.y, world.x - obj.x) * 180 / Math.PI + 90;
             let deg = normalizeDeg((orig.rotation || 0) + deltaDeg);
-            if (appState.isShiftDown) {
+            if (appState.isCtrlDown) {
               deg = normalizeDeg(Math.round(deg / 15) * 15);
             }
             obj.rotation = deg;
@@ -8023,7 +8025,7 @@
               if (movesTop && !movesBottom) top = bottom - snappedH;
               else bottom = top + snappedH;
             }
-          } else if (obj.type === 'image' && isCornerHandle && !appState.isShiftDown) {
+          } else if (obj.type === 'image' && isCornerHandle && !appState.isCtrlDown) {
             const aspect = orig.width / Math.max(1, orig.height);
             const curW = right - left;
             const curH = curW / aspect;
@@ -8076,7 +8078,7 @@
             let h = Math.abs(ey - t.startY);
             const signX = ex >= t.startX ? 1 : -1;
             const signY = ey >= t.startY ? 1 : -1;
-            if (t.type === 'shape_square' || appState.isShiftDown) {
+            if (t.type === 'shape_square' || appState.isCtrlDown) {
               const side = Math.max(w, h);
               w = side;
               h = side;
@@ -8141,8 +8143,12 @@
 
       /**
        * 處理主畫布滑鼠放開事件（完成拖曳、完成單線條／尺寸線建立）。
+       * @param {MouseEvent} [evt] - 滑鼠事件
        */
-      function handleMainCanvasMouseUp() {
+      function handleMainCanvasMouseUp(evt) {
+        if (evt) {
+          appState.isCtrlDown = Boolean(evt.ctrlKey || evt.metaKey);
+        }
         if (canvasInteract.mode === 'pan') {
           canvasInteract.mode = 'none';
           mainCanvas.style.cursor = appState.isSpaceDown ? 'grab' : (appState.activeTool === 'select' ? 'default' : 'crosshair');
@@ -8178,7 +8184,7 @@
               })
               .map(({ layer }) => layer.id);
 
-            const finalIds = appState.isShiftDown
+            const finalIds = appState.isCtrlDown
               ? [...appState.selectedIds, ...filteredIds]
               : filteredIds;
             setSelectedLayerIds(finalIds);
@@ -8781,16 +8787,17 @@
             const h = prepState.srcCanvasH;
             const isHorizontalEdge = edgeIdx === 0 || edgeIdx === 2;
 
+            appState.isCtrlDown = Boolean(e.ctrlKey || e.metaKey);
             for (const ci of edgeDef) {
               if (isHorizontalEdge) {
                 prepState.corners[ci] = {
-                  x: appState.isShiftDown ? clamp(orig[ci].x + dx, 0, w - 1) : orig[ci].x,
+                  x: appState.isCtrlDown ? clamp(orig[ci].x + dx, 0, w - 1) : orig[ci].x,
                   y: clamp(orig[ci].y + dy, 0, h - 1)
                 };
               } else {
                 prepState.corners[ci] = {
                   x: clamp(orig[ci].x + dx, 0, w - 1),
-                  y: appState.isShiftDown ? clamp(orig[ci].y + dy, 0, h - 1) : orig[ci].y
+                  y: appState.isCtrlDown ? clamp(orig[ci].y + dy, 0, h - 1) : orig[ci].y
                 };
               }
             }
@@ -8971,8 +8978,8 @@
           const activeTag = document.activeElement ? document.activeElement.tagName : '';
           const isEditingText = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
 
-          if (e.key === 'Shift') {
-            appState.isShiftDown = true;
+          if (e.key === 'Control' || e.key === 'Meta') {
+            appState.isCtrlDown = true;
           }
 
           if (isEditingText) {
@@ -9049,8 +9056,8 @@
         });
 
         window.addEventListener('keyup', (e) => {
-          if (e.key === 'Shift') {
-            appState.isShiftDown = false;
+          if (e.key === 'Control' || e.key === 'Meta') {
+            appState.isCtrlDown = false;
           }
           if (e.code === 'Space') {
             appState.isSpaceDown = false;
@@ -9067,6 +9074,11 @@
             nudgePendingHistory = false;
             pushHistory();
           }
+        });
+
+        window.addEventListener('blur', () => {
+          appState.isCtrlDown = false;
+          appState.isSpaceDown = false;
         });
       }
 
